@@ -13,11 +13,10 @@
   <img alt="Mesa RADV" src="https://img.shields.io/badge/Mesa-RADV%2026.3-C2410C?style=for-the-badge&logo=mesa&logoColor=white&labelColor=1C1A17">
   <img alt="Xclipse 940" src="https://img.shields.io/badge/GPU-Xclipse%20940-C2410C?style=for-the-badge&logo=samsung&logoColor=white&labelColor=1C1A17">
   <img alt="Android" src="https://img.shields.io/badge/Android-arm64-C2410C?style=for-the-badge&logo=android&logoColor=white&labelColor=1C1A17">
-  <a href="https://ko-fi.com/aadityavmore"><img alt="Support this on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white&labelColor=1C1A17"></a>
 </p>
 
 <p>
-  <a href="https://github.com/aaditya-v-more/xclipse-driver/releases/latest"><b>Download</b></a>
+  <a href="https://github.com/Ri4x/xclipse-driver/releases/latest"><b>Download</b></a>
   &nbsp;·&nbsp;
   <a href="#install"><b>Install</b></a>
   &nbsp;·&nbsp;
@@ -131,7 +130,7 @@ lows**, loads **34% sooner**, uses less GPU, CPU and memory, and renders sharper
 
 ## Install
 
-Download `radv-xclipse-*.zip` from the [latest release](https://github.com/aaditya-v-more/xclipse-driver/releases/latest)
+Download `radv-xclipse-*.zip` from the [latest release](https://github.com/Ri4x/xclipse-driver/releases/latest)
 (or [build it](#quick-start)), copy it to the phone without unzipping it, then in GameNative: **Settings → Emulation → Driver Manager → Import ZIP from device**. Point the
 game's container at it with these settings:
 
@@ -158,7 +157,7 @@ container.
 ### Grand Theft Auto V (legacy, DirectX 11)
 
 **Set it up on your S24 FE.** Download
-[`GTAV-S24FE-GameNative.zip`](https://github.com/aaditya-v-more/xclipse-driver/releases/latest)
+[`GTAV-S24FE-GameNative.zip`](https://github.com/Ri4x/xclipse-driver/releases/latest)
 from the latest release. It holds the driver, a GameNative config with every setting below, and
 `commandline.txt`. Its `README.txt` has the full steps; in short:
 
@@ -319,16 +318,19 @@ Each test runs on both Samsung's driver and ours. The report goes to `results/<t
 - `--drivers stock,radv` picks drivers.
 - `--keep-going` keeps testing our driver even after it made the phone reboot.
 
-## Working with Claude Code or Codex
+## Working with OpenCode, Claude Code or Codex
 
-Open this repository folder in either tool, or run your installed `claude` or `codex` CLI from the repo root. Both use the same portable toolchain, build scripts, and phone-test pipeline.
+Open this repository folder in any of these tools, or run its CLI from the repo
+root. All use the same portable toolchain, build scripts and phone-test
+pipeline.
 
-- [AGENTS.md](AGENTS.md) is the shared source for project instructions, commands, device rules, and commit conventions. Codex [loads it automatically](https://learn.chatgpt.com/docs/agent-configuration/agents-md).
-- [CLAUDE.md](CLAUDE.md) [imports](https://code.claude.com/docs/en/memory#import-additional-files) `AGENTS.md`, so edits to the shared guidance apply to Claude Code too. Start a fresh session after changing the instructions.
-- [.claude/settings.json](.claude/settings.json) holds Claude-specific settings. Codex uses its own model, permission, and integration settings; no repo-local Codex configuration is needed for these instructions.
-- [docs/PROGRESS.md](docs/PROGRESS.md) and [docs/HANDOFF.md](docs/HANDOFF.md) carry project state between tools and computers. Read the latest progress entries after the handoff, and update the handoff only when the user says they are leaving the device.
+- [AGENTS.md](AGENTS.md) is the shared source for project instructions, commands, device rules and commit conventions. OpenCode and Codex load repository instructions from it.
+- [CLAUDE.md](CLAUDE.md) [imports](https://code.claude.com/docs/en/memory#import-additional-files) `AGENTS.md`, so edits to the shared guidance apply to Claude Code too. Reload or reopen the tool after changing instructions if it does not detect the update.
+- Tool-specific permissions and models remain outside the shared project instructions.
+- [docs/PROGRESS.md](docs/PROGRESS.md) and [docs/HANDOFF.md](docs/HANDOFF.md) carry project state between tools and computers. Read the latest progress entries and update the handoff when the state changes or a handoff is requested.
 
-Check `git status` when switching tools and coordinate concurrent edits. Only one process or agent may drive or test the phone at a time.
+Check `git status` when switching tools. Use separate worktrees for parallel
+sessions, and only one process or agent may drive or test the phone at a time.
 
 To check the pipeline entry points without a connected phone, run these from PowerShell after toolchain setup:
 
@@ -349,12 +351,10 @@ On macOS or Linux, use `tools/python/bin/python3` in place of `.\tools\python\py
 - `tools/`: the portable toolchain, not in git. See `tools/README.md`.
 - `third_party/`: pinned reference submodules and the official GameNative APK lock. See `third_party/MANIFEST.md`.
 
-## Support
+## Continuation
 
-This is a one-person project, built and benchmarked on my own phone. If it makes your games run
-better, the [tip jar](https://ko-fi.com/aadityavmore) keeps it going.
-
-<a href="https://ko-fi.com/aadityavmore"><img alt="Support this on Ko-fi" src="https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white&labelColor=1C1A17"></a>
+This fork is maintained as an independent continuation. Upstream technical
+credits, licenses and provenance are preserved in [`CREDITS.md`](CREDITS.md).
 
 ## Credits
 

@@ -1,9 +1,9 @@
-# Handoff: 2026-10-27, on the Mac
+# Handoff: 2026-12-04, independent continuation
 
-Written at the user's request while they play on the phone. Nothing of ours is running on the phone
-and no `debug.radv*` property is set. Read `AGENTS.md`, then the 2026-10-19 and 2026-10-27 entries
-at the end of `docs/PROGRESS.md`, which hold the evidence behind everything here. This replaces the
-2026-10-18 handoff.
+No benchmark is being driven by this documentation task. Read `AGENTS.md`, then
+the newest entries at the end of `docs/PROGRESS.md`, which hold the evidence
+behind this state. The target transport is discovered through ADB by model; no
+serial is part of the project configuration.
 
 The goal is unchanged: an importable performance and compatibility package for this phone, like
 ExynosTools, with repeatable gains and correct rendering across memory, speed, efficiency and
@@ -12,10 +12,10 @@ driver switches).
 
 ## Phone and its state
 
-Galaxy S24 FE SM-S721B/DS, Exynos 2400e / Xclipse 940, **Android 17** (SDK 37, build S721BXXSFEZJ1,
-updated since 2026-10-18), serial `R5CY34DN31A`, 7.4 GB RAM with 12 GB zram.
+Galaxy S24 FE SM-S721B/DS, Exynos 2400e / Xclipse 940, **Android 17** (SDK 37,
+build S721BXXSFEZJ1, updated since 2026-10-18), 7.4 GB RAM with 12 GB zram.
 
-- Connects to this Mac over USB (last used) or wireless debugging. Start adb with
+- Connects over USB or wireless debugging. Start adb with
   `ADB_MDNS=0 adb start-server`; see `AGENTS.md` for the "No route to host" fix. Wireless
   debugging was off when the phone came back after a week; the user turns it on.
 - `stay_on_while_plugged_in` is 3 (AC or USB); leave it set.

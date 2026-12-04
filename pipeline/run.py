@@ -47,7 +47,7 @@ ADB = shutil.which("adb") or str(Path.home() / "platform-tools" / f"adb{EXE}")
 # these scripts start has mDNS off; reconnect_wireless() uses the remembered IP:port instead. A
 # server that is already running keeps its setting: restart it with ADB_MDNS=0 adb start-server.
 os.environ.setdefault("ADB_MDNS", "0")
-PHONE_SERIAL = "R5CY34DN31A"  # the Galaxy S24 FE's ro.serialno, also its USB serial
+PHONE_MODEL = "SM-S721B"  # identify the target without persisting a transport serial
 # Holds the screen on while on AC or USB power (1 | 2), so a wall charger works with wireless adb.
 STAY_ON_CMD = "settings put global stay_on_while_plugged_in 3"
 _SELECTED: dict = {}  # select_phone() state: "done", and "auto" once it set ANDROID_SERIAL
@@ -134,7 +134,7 @@ def select_phone(refresh: bool = False) -> None:
     """Points adb at the test phone through ANDROID_SERIAL when several devices are attached.
 
     Wireless debugging lists the phone under an IP:port and an mDNS name, and another phone may be
-    on USB, so plain adb commands fail. Picks the transport whose ro.serialno is PHONE_SERIAL. A
+    on USB, so plain adb commands fail. Picks the transport whose product model is PHONE_MODEL. A
     caller-set ANDROID_SERIAL wins. `refresh` re-resolves after a reboot changes the port."""
     if refresh and _SELECTED.pop("auto", None):
         os.environ.pop("ANDROID_SERIAL", None)
@@ -150,26 +150,35 @@ def select_phone(refresh: bool = False) -> None:
     wireless = [s for s in serials if re.fullmatch(r"[\d.]+:\d+", s)]
     if wireless:  # remembered for reconnect_wireless()
         _SELECTED["address"] = wireless[0]
-    if len(serials) == 1 and len([line for line in listing.splitlines()[1:] if line.strip()]) > 1:
-        # One ready device beside an offline or unauthorized one (an emulator that's starting,
-        # say): plain adb refuses "more than one device", so name the ready one.
-        os.environ["ANDROID_SERIAL"] = serials[0]
-        _SELECTED["auto"] = True
-        return
-    if len(serials) < 2:
-        return
+    # Ignore offline/unauthorized entries. If exactly one ready device exists,
+    # still verify its model so an unrelated phone is never selected silently.
+    models: list[str] = []
+    matches: list[str] = []
     for serial in serials:
         try:
-            got = run([ADB, "-s", serial, "shell", "getprop ro.serialno"], timeout=15).stdout.strip()
+            model = run([ADB, "-s", serial, "shell", "getprop", "ro.product.model"],
+                        timeout=15).stdout.strip()
         except subprocess.TimeoutExpired:
             continue
-        if got == PHONE_SERIAL:
-            os.environ["ANDROID_SERIAL"] = serial
-            if serial in wireless:
-                _SELECTED["address"] = serial
-            _SELECTED["auto"] = True
-            return
-    print(f"warning: {len(serials)} adb devices attached and none is {PHONE_SERIAL}",
+        models.append(model)
+        if model == PHONE_MODEL:
+            matches.append(serial)
+    if len(matches) == 1:
+        os.environ["ANDROID_SERIAL"] = matches[0]
+        if matches[0] in wireless:
+            _SELECTED["address"] = matches[0]
+        _SELECTED["auto"] = True
+        return
+    if len(matches) > 1:
+        print(f"warning: {len(matches)} adb devices match model {PHONE_MODEL}; "
+              "set ANDROID_SERIAL for this session", file=sys.stderr)
+        return
+    if len(serials) == 1:
+        actual = models[0] if models else "unreadable"
+        print(f"warning: the only adb device is model {actual!r}, not {PHONE_MODEL}",
+              file=sys.stderr)
+    else:
+        print(f"warning: {len(serials)} adb devices attached and none is model {PHONE_MODEL}",
           file=sys.stderr)
 
 
@@ -191,8 +200,12 @@ def reconnect_wireless() -> None:
     except subprocess.TimeoutExpired:
         services = []
     found = [p[2] for p in (s.split() for s in services)
-             if len(p) >= 3 and PHONE_SERIAL in p[0] and "tls-connect" in p[1]]
-    for address in dict.fromkeys(found + [_SELECTED.get("address", "")]):
+             if len(p) >= 3 and "tls-connect" in p[1]]
+    # A remembered target is preferred. Otherwise connect to discovered
+    # transports and let select_phone() choose the matching model.
+    remembered = _SELECTED.get("address", "")
+    addresses = [remembered] if remembered else found
+    for address in dict.fromkeys(addresses):
         if address:
             try:
                 run([ADB, "connect", address], timeout=15)

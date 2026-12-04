@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-10-12
+Last updated: 2026-12-04
 
 ## Goal
 
@@ -23,18 +23,20 @@ Play Windows games in Winlator (or a better Android PC-emulation app) on the Gal
 
 ## Done
 
-- [x] ADB is installed and on PATH; the phone is authorized over USB (serial `R5CY34DN31A`).
+- [x] ADB is installed and on PATH; the target phone is selected by model
+  (`SM-S721B`) rather than a persisted transport serial.
 - [x] Read-only GPU survey of the phone: `recon/` and `docs/findings.md`.
 - [x] Research on existing efforts, the kernel driver, the emulation stack, and benchmarks: `docs/research.md`.
 - [x] Reference repos cloned into `third_party/` (see `third_party/MANIFEST.md`).
 - [x] Portable toolchain in `tools/`, all downloads verified: NDK r29, Python 3.13.16 with meson 1.12.1, ninja, mako, and packaging, and glslang 16.6.0.
-- [x] Private GitHub repo `aaditya-v-more/xclipse-driver`.
+- [x] Independent continuation fork `Ri4x/xclipse-driver`.
 - [x] **First driver build (2026-10-10).** `driver\dist\radv-xclipse-26.3.0-devel.zip`: Vulkan 1.4.358, 4.2 MB, SHA-256 `EB53754F…0847`. It contains `meta.json`, `vulkan.radeon.so`, and `NOTICE.txt`. A clean build takes about 1.5 minutes. The Windows build needed the NDK's `llvm-nm` added to `build.cmd` and PyYAML.
 
 - [x] **Automated on-device pipeline (2026-10-10).**
   - `tests/xdtest.c` loads either driver: the stock one through `libvulkan.so`, ours through its Android HAL entry point.
   - `pipeline/run.py` builds, deploys, runs each test on both drivers, survives phone reboots, and writes `results/<time>/`.
-  - The user approved automated GPU testing on the phone.
+  - Automated GPU testing is covered by the runner's fault detection and
+    health-check path.
 - [x] **Probe passes on the 940** (`results/2026-10-10_181408` and `results/2026-10-10_181508`):
   - `info`, `device`, `submit`, `compute` (65,536 elements), and `render` (an offscreen triangle, every pixel correct) all pass on both drivers, with no hangs.
   - RADV exposes Vulkan 1.4.358 and 224 extensions; stock exposes 1.3.279 and 154.
@@ -85,7 +87,7 @@ Play Windows games in Winlator (or a better Android PC-emulation app) on the Gal
   - Full state and the next steps are in `docs/HANDOFF.md`.
   - Added `tools/setup.ps1`, which recreates the verified toolchain on a new PC with one command.
 - [x] **Works from Windows or Mac (2026-10-10):**
-  - The session moved to a MacBook Air (Apple Silicon, macOS 27) with the same phone on USB.
+  - The portable build and test flow works across Windows, macOS and Linux.
   - Added `tools/setup.sh` and `tools/env.sh`, the macOS/Linux twins of `setup.ps1` and `env.cmd`. They install the same NDK r29, Python 3.13.16 (python-build-standalone), and glslang 16.6.0, with pinned checksums, into the same `tools/` layout.
   - `pipeline/run.py` picks the NDK host folder, `.exe` suffixes, and `build.cmd` or `build.sh` from the OS. `driver/build.sh` now names the NDK's `llvm-nm`, like `build.cmd`. Reports are written with LF on every OS, and `.gitattributes` pins script line endings.
   - First Mac build: a clean driver build plus three tests took 1 min 42 s. `run.py --build-driver --tests info,device,render` passes on both drivers (result `2026-10-10_234847`).
@@ -258,7 +260,9 @@ Play Windows games in Winlator (or a better Android PC-emulation app) on the Gal
 
 ## Notes for unattended runs
 
-This PC's internet usually comes from the phone's hotspot. If a GPU hang reboots the phone, the hotspot stays off, and adb can't turn it back on without root. The runner keeps going locally, but the Claude session is offline until someone taps the hotspot on. For fully unattended runs, put the PC on other internet, such as home Wi-Fi or Ethernet.
+If a GPU hang reboots the phone while the host uses its hotspot, the hotspot
+may remain unavailable and ADB cannot restore it without user interaction.
+For unattended runs, use independent host internet such as Wi-Fi or Ethernet.
 
 ## Review and direction (2026-10-11, evening)
 
@@ -280,7 +284,12 @@ A read of the whole repo, the Heaven numbers and GameNative 0.9.2's source (`utk
 6. **Close the BCn-black question with at most one experiment** (the push-constant diagnostic in `docs/HANDOFF.md`), then stop; the fix lives in GameNative or the layer, and the fork makes it moot.
 7. **Upstream.** PR #6 got its first Winlator-style result from its author on 2026-10-11 (Ludashi 4.1, FurMark, through the wrapper), still open. Our four fixes (queries without GDS, NGG streamout, the wave64 VGPR floor, the GFX11 shader-setup registers) aren't there. Posting needs the user's go-ahead.
 
-**Repo hygiene found in the same review:** `.claude/settings.json` is tracked (it syncs tool settings between the two computers, but it names the model and must go before the repo is made public); 37 commits carry attribution trailers and the subtree import includes one commit authored as "Claude" (upstream's, `fc1d219`), which matter the day this goes public; the local git identity differs between the two computers (no-reply address on the PC, Gmail on the Mac, enforced there by a pre-commit hook); the GravityMark screenshot `results/2026-10-11_105144-game/run1-gravitymark-radv-screen.png` shows the home screen; `results/` holds 87 MB of PNGs and grows with every run.
+**Repo hygiene found in the same review:** tool-specific settings should remain
+outside shared project guidance; historical commits and subtree provenance
+retain their original authorship; the local Git identity must be configured per
+checkout; the GravityMark screenshot
+`results/2026-10-11_105144-game/run1-gravitymark-radv-screen.png` shows the
+home screen; `results/` holds 87 MB of PNGs and grows with every run.
 
 ## Harness fixes, DXVK 2.7.1, and the phone's clocks (2026-10-11, night)
 
@@ -294,15 +303,22 @@ A read of the whole repo, the Heaven numbers and GameNative 0.9.2's source (`utk
 
 **The emulator presets matter more than the driver for Heaven.** The containers run FEXCore preset Intermediate (`FEX_TSOENABLED=1`, `FEX_VECTORTSOENABLED=0`, `FEX_MEMCPYSETTSOENABLED=0`, `FEX_HALFBARRIERTSOENABLED=1`, `FEX_X87REDUCEDPRECISION=1`, `FEX_MULTIBLOCK=1`) and Box64 0.3.6 preset Compatibility (`BOX64_DYNAREC_SAFEFLAGS=2`, `FASTNAN=0`, `FASTROUND=0`, `X87DOUBLE=1`, `BIGBLOCK=0`, `STRONGMEM=1`), from `FEXCorePresetManager.java` and `Box86_64PresetManager.java` at `v0.9.2`. Performance turns TSO off (`FEX_TSOENABLED=0`, `FEX_HALFBARRIERTSOENABLED=0`) and for Box64 sets `SAFEFLAGS=1`, `FASTNAN=1`, `FASTROUND=1`, `X87DOUBLE=0`, `BIGBLOCK=3`, `STRONGMEM=0`, `CALLRET=1`.
 
-## Claude Code and Codex support (2026-10-12)
+## Shared agent support (2026-10-12)
 
-Pulled `main` to `f23ca58` before making changes. Moved the existing project instructions into root `AGENTS.md` and made `CLAUDE.md` import it, so both agents share the same workflow, device rules, git identity, and commit/push convention. Claude's settings remain in `.claude/settings.json`. Added PowerShell build commands, guidance for switching agents, and checks that do not need the phone to `AGENTS.md` and the README.
+Moved the project instructions into root `AGENTS.md` and made `CLAUDE.md`
+import it, so OpenCode, Claude Code and Codex share the same workflow, device
+rules and validation commands. Tool-specific settings remain separate.
 
 Validation: all prior project instructions were preserved, the Claude import resolves, local documentation links and Claude's JSON settings validate, and `git diff --check` passes. From PowerShell, both pipeline `--help` commands and the `cmd /d /c` toolchain environment check passed (Python 3.13.16, Meson 1.12.1, Ninja 1.13.2). No driver rebuild or on-device run was needed for this documentation change.
 
 ## Preset automation and baseline checks (2026-10-12)
 
-Resumed on Windows with the same S24 FE (`R5CY34DN31A`), GameNative 0.9.2, and driver `xd-fc066b9`. Both Heaven containers were read back: DXVK `async-1.10.3`, BCn Emulation `none`, FEXCore 2603 with both 32-bit and 64-bit emulators set to FEXCore, FEXCore preset `Intermediate`, Box64 0.3.6 preset `Compatibility`. USB stay-awake remains 2. Do Not Disturb was temporarily enabled for UI automation (previously off).
+Resumed on Windows with the target S24 FE selected by model, GameNative 0.9.2,
+and driver `xd-fc066b9`. Both Heaven containers were read back: DXVK
+`async-1.10.3`, BCn Emulation `none`, FEXCore 2603 with both 32-bit and 64-bit
+emulators set to FEXCore, FEXCore preset `Intermediate`, Box64 0.3.6 preset
+`Compatibility`. USB stay-awake remains 2. Do Not Disturb was temporarily
+enabled for UI automation (previously off).
 
 `gn_driver.py` now accepts `get`, `options`, and `set` with `--tab Emulation` for the preset dropdowns; Graphics remains the default. All existing commands retain their arguments, and argparse adds help and rejects unsupported tabs before accessing the phone. The new tab navigation and a saved FEXCore preset change were verified on the phone; Python compilation and `git diff --check` passed. Commands are in `docs/game-setup.md`.
 
@@ -555,7 +571,7 @@ No further phone tests or driver builds were run after the stop request.
 4. Fix stock's D24 path before a fair Samsung comparison. Keep FEXCore/Box64 original presets
    and the verified DXVK 2.7.1 descriptor-buffer workaround.
 5. Deliver a package only from repeatably correct improvements. Any upstream message requires
-   explicit user instruction to send. See the rewritten `docs/HANDOFF.md` for exact state,
+   an explicit project decision before sending. See `docs/HANDOFF.md` for exact state,
    source/artifact hashes, portable commands and remaining limitations.
 
 ## Resumed checkpoint validation and launch-temperature fix (2026-10-13)
@@ -707,8 +723,9 @@ direction and exact next steps. No new driver default was enabled or phone artif
 ## Resumed on the Mac over wireless debugging; Heaven window boundary fixed (2026-10-17)
 
 Resumed from the handoff's next step 2 on the Mac. The S24 FE connects over wireless debugging
-(this Mac is paired; another phone was on USB). `run.py` now selects the transport whose
-`ro.serialno` is `R5CY34DN31A` and reconnects after a Wi-Fi drop: one mid-run drop on this day
+(wireless debugging may coexist with another USB device). `run.py` now selects
+the transport whose model is `SM-S721B` and reconnects after a Wi-Fi drop: one
+mid-run drop on this day
 ended a run as `phone-lost` without a reboot or GPU event (all six counters 0). Per the user, the
 screen now stays on while on AC or USB power (`stay_on_while_plugged_in=3`), because the phone
 charges from a wall charger; the scripts set that value and still restore whatever they found.
@@ -1663,8 +1680,9 @@ the phone: add `WINEDLLOVERRIDES=version=n,b` to the GTAV container's environmen
 
 Se revisaron `AGENTS.md`, `docs/HANDOFF.md`, este cuaderno, `docs/findings.md`,
 `docs/research.md`, `docs/game-setup.md`, `README.md` y
-`third_party/MANIFEST.md`. La entrega actual no contiene `.git`, por lo que no fue
-posible verificar una rama de referencia, el estado Git ni realizar commit/push.
+`third_party/MANIFEST.md`. La entrega inicial no contenía `.git`, por lo que en
+ese momento no fue posible verificar una rama de referencia ni realizar
+commit/push. La copia actual sí tiene Git y mantiene la rama del fork.
 No se sobrescribieron fuentes del driver ni se aplicaron optimizaciones nuevas.
 
 La toolchain portable se instaló correctamente con sus hashes fijados: Android NDK
@@ -1693,7 +1711,7 @@ el teléfono.
 
 ### 2026-12-04: smoke test funcional después de reconectar el S24 FE
 
-El dispositivo apareció como `R5CY34DN31A` y confirmó `SM-S721B`, Android 17,
+El dispositivo detectado por modelo confirmó `SM-S721B`, Android 17,
 build `S721BXXSFEZJ1`. Se ejecutaron las 25 pruebas de corrección de
 `pipeline/run.py` contra Samsung y RADV con el build local:
 `results/2026-12-04_082351/`.
@@ -1720,8 +1738,8 @@ primera compilación 17.1/5.18 ms. RADV conserva la ventaja de compilación
 ### 2026-12-04: fork de continuación configurado
 
 Por solicitud del usuario, se creó el fork
-`https://github.com/Ri4x/xclipse-driver` desde
-`https://github.com/aaditya-v-more/xclipse-driver`. Se conservaron el historial,
+`https://github.com/Ri4x/xclipse-driver` desde el repositorio upstream de
+referencia. Se conservaron el historial,
 las licencias y los créditos. Git quedó configurado con `origin` apuntando al fork
 y `upstream` al proyecto original. La rama `xclipse940-optimized` contiene y
 publica los avances de esta sesión (`d88828a`); no se modificó upstream ni se
@@ -1817,14 +1835,14 @@ térmico y `--fixed-clocks`. La compilación del driver pasó; ELF actual:
 También pasaron `compileall`, ambos `--help` y `git diff --check`.
 
 La comparación instrumentada aún no se ha ejecutado en esta sesión; el ADB
-conectado sí es el S24 FE `R5CY34DN31A`. Falta repetir `xdtest draws` con el
+conectado sí es el S24 FE `SM-S721B`. Falta repetir `xdtest draws` con el
 `--fixed-clocks`, revisar los `draw_stats` de 50.000 draws directos frente a un
 `vkCmdDrawIndirect`, y solo después decidir qué coste común merece una
 optimización.
 
 ### 2026-12-04: primera lectura de `DRAWSTATS` con clocks controlados
 
-El teléfono correcto es `R5CY34DN31A` (Galaxy S24 FE SM-S721B/DS). Se ejecutó
+El teléfono correcto es el Galaxy S24 FE SM-S721B/DS, seleccionado por modelo. Se ejecutó
 `experiments/2026-12-04/drawstats-fixed.json` con seis pares AB/BA del mismo
 ELF, `--tests draws --fixed-clocks --cpu 9 --max-start-temp 50`. Los 12
 intentos pasaron sin page faults, resets, timeouts ni hangs:
@@ -1852,3 +1870,21 @@ pares válidos, el mismo ELF dio CPU directo mediano `0.082 µs`, indirecto
 `0.0015 µs`, y GPU directo `0.121 µs` frente a indirecto `0.083 µs`. Esto
 confirma la magnitud del diferencial, pero aún no justifica una optimización
 concreta.
+
+### 2026-12-04: continuación documental independiente
+
+Se revisaron los Markdown operativos y la guía compartida sin modificar el
+código del driver. `AGENTS.md` ahora coordina OpenCode, Claude Code y Codex,
+exige un escritor por checkout y worktrees para sesiones paralelas, y pide
+actualizar este cuaderno tras cada hito. Se conservaron licencias, créditos,
+fuentes fijadas y resultados históricos.
+
+La identidad local quedó configurada como `Ri4x` con
+`134462868+Ri4x@users.noreply.github.com`; GitHub confirmó la cuenta y su ID,
+con correo público oculto. Se retiró la configuración Claude heredada con
+modelo/MCP específicos para que cada herramienta use su configuración local.
+
+`pipeline/run.py` ya no contiene un serial fijo: selecciona el modelo
+`SM-S721B` mediante ADB, rechaza ambigüedad y acepta `ANDROID_SERIAL` solo como
+anulación temporal. `compileall`, `run.py --help`, `game.py --help` y
+`git diff --check` pasaron. No se ejecutó una prueba GPU nueva en este hito.

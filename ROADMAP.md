@@ -23,8 +23,8 @@ de corrección.
 
 ## Bloqueadores conocidos
 
-- La copia de trabajo actual no contiene `.git`; no puede garantizarse la rama de
-  referencia ni un commit/push hasta restaurar el repositorio.
+- La rama y el remoto ya están restaurados; antes de cada commit se debe
+  comprobar `git status` y mantener separados los cambios de sesiones paralelas.
 - VOPD cuelga la Xclipse 940.
 - `wave32` reduce el rendimiento ALU aproximadamente a la mitad.
 - `RADV_DEBUG=nongg` cuelga la GPU; no usarlo como sustituto de culling.

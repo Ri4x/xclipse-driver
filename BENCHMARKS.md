@@ -3,7 +3,8 @@
 Resultados medidos y conservados en `results/`. No se mezclan resultados con
 renderizado incorrecto, fallos del proceso, GPU faults ni clocks incompatibles.
 Las cifras históricas proceden de `docs/PROGRESS.md`; la auditoría del 2026-12-04
-no ejecutó una nueva prueba física porque `adb devices` no mostró el teléfono.
+confirmó el dispositivo objetivo por modelo mediante ADB y conserva los
+resultados físicos en `results/`.
 
 El build reproducido en esta auditoría es:
 

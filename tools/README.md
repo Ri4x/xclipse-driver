@@ -20,7 +20,8 @@ Each setup script downloads and verifies everything below, and installs ADB to `
 | `python\Scripts` | meson 1.12.1, ninja 1.13.2, mako 1.4.3, packaging 26.3, PyYAML 6.0.3 (Mesa needs it, though the port's README doesn't list it) | PyPI, installed with `python -m pip install meson ninja mako packaging pyyaml` | — |
 | `glslang` | glslang 16.6.0; `bin\glslangValidator.exe` is a copy of `glslang.exe` | `https://github.com/KhronosGroup/glslang/releases/download/16.6.0/glslang-16.6.0-windows-x86_64-release.zip` (13 MB) | SHA-256 `82bf434e69b9bb4829de7e2b4bc2c5e7a7861e53d66cf75e5cc70f5f694a8d9b`, matching GitHub's asset digest |
 
-The NDK is covered by the Android SDK License Agreement, which the user accepted on 2026-10-10.
+The NDK is covered by the Android SDK License Agreement. Review and accept the
+applicable terms in the normal Android tooling workflow.
 
 ## macOS and Linux (`setup.sh`)
 

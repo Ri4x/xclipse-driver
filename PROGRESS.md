@@ -1,7 +1,8 @@
 # PROGRESS — resumen de trabajo
 
-Última auditoría: 2026-12-04. No se ejecutó una prueba física nueva durante esta
-auditoría; los resultados medidos se conservan en `docs/PROGRESS.md`.
+Última auditoría: 2026-12-04. El dispositivo objetivo se detectó por modelo
+mediante ADB (`SM-S721B`); no se guarda ningún serial en la configuración.
+Los resultados medidos se conservan en `docs/PROGRESS.md`.
 
 ## Fase 1 completada con evidencia previa
 
@@ -44,14 +45,16 @@ auditoría; los resultados medidos se conservan en `docs/PROGRESS.md`.
 - `python -m unittest discover -s pipeline -p 'test_*.py'`: 21 tests PASS.
 - `pipeline/run.py --help` y `pipeline/game.py --help`: PASS.
 
-## Pendiente de verificar en esta copia
+## Estado de esta copia
 
-- La ejecución ADB actual contra `RZCY90ZYQXZ`: `adb devices` no mostró ningún dispositivo.
-  `pipeline/run.py --drivers radv --tests info` compiló `xdtest` y se detuvo antes
-  del despliegue con `phone not ready on adb`.
-- La rama Git de referencia y el push remoto: falta `.git` en la entrega actual.
-  Los directorios de `third_party/` contienen fuentes, pero sin metadata Git no se
-  puede verificar localmente que cada pin coincide con `MANIFEST.md`.
+- El repositorio Git está disponible en `xclipse940-optimized`, con `origin`
+  apuntando al fork de `Ri4x`; `upstream` se conserva solo como referencia de
+  procedencia.
+- `adb devices -l` muestra un dispositivo listo con modelo `SM-S721B`.
+  `pipeline/run.py` lo selecciona por propiedades ADB y permite
+  `ANDROID_SERIAL` solo como anulación temporal en una sesión explícita.
+- Los pines de `third_party/` y la evidencia histórica se conservan; no se
+  alteró el código del driver en esta adaptación documental.
 
 ## Próximo paso
 
@@ -65,7 +68,7 @@ con este resumen.
 
 ## Validación A/B en el teléfono — 2026-12-04
 
-El S24 FE conectado como `R5CY34DN31A` confirmó `SM-S721B`, Android 17,
+El S24 FE detectado por ADB confirmó `SM-S721B`, Android 17,
 build `S721BXXSFEZJ1`. Se ejecutaron las 25 pruebas de corrección disponibles
 contra Samsung y RADV usando el build reproducido localmente:
 `results/2026-12-04_082351/`.
@@ -101,16 +104,26 @@ La referencia confirma que el cuello de draws pequeños sigue abierto, mientras
 la compilación de shaders es una ventaja reproducible de RADV. No se cambió
 ningún default.
 
-## Continuación en fork propio
+## Continuación independiente
 
-Se creó `https://github.com/Ri4x/xclipse-driver` como fork de
-`https://github.com/aaditya-v-more/xclipse-driver`, conservando el historial.
-La rama activa `xclipse940-optimized` contiene los commits locales y fue subida
-al fork. La configuración Git queda:
+La rama activa `xclipse940-optimized` se publica en el fork de `Ri4x`,
+conservando el historial técnico y los avisos de licencia. La configuración Git
+queda:
 
 ```text
 origin   https://github.com/Ri4x/xclipse-driver.git
-upstream https://github.com/aaditya-v-more/xclipse-driver.git
+upstream (referencia de solo lectura)
 ```
 
-No se modificó el repositorio original ni se abrió Pull Request.
+No se modifica `upstream` ni se abre Pull Request durante esta continuación sin
+una solicitud explícita.
+
+## Adaptación documental — 2026-12-04
+
+- `AGENTS.md` quedó como guía compartida para OpenCode, Claude Code y Codex.
+- Se eliminaron identidad, enlaces de soporte y reglas personales heredadas;
+  se conservaron créditos, licencias, pins y resultados técnicos.
+- La identidad local quedó configurada como `Ri4x` con el no-reply verificado
+  por el ID de GitHub `134462868`.
+- Se añadieron reglas de un escritor por checkout, worktrees para sesiones
+  paralelas y actualización de `docs/PROGRESS.md` en cada hito.
