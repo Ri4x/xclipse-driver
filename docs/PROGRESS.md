@@ -23,7 +23,7 @@ Play Windows games in Winlator (or a better Android PC-emulation app) on the Gal
 
 ## Done
 
-- [x] ADB is installed and on PATH; the phone is authorized over USB (serial `RZCY90ZYQXZ`).
+- [x] ADB is installed and on PATH; the phone is authorized over USB (serial `R5CY34DN31A`).
 - [x] Read-only GPU survey of the phone: `recon/` and `docs/findings.md`.
 - [x] Research on existing efforts, the kernel driver, the emulation stack, and benchmarks: `docs/research.md`.
 - [x] Reference repos cloned into `third_party/` (see `third_party/MANIFEST.md`).
@@ -302,7 +302,7 @@ Validation: all prior project instructions were preserved, the Claude import res
 
 ## Preset automation and baseline checks (2026-10-12)
 
-Resumed on Windows with the same S24 FE (`RZCY90ZYQXZ`), GameNative 0.9.2, and driver `xd-fc066b9`. Both Heaven containers were read back: DXVK `async-1.10.3`, BCn Emulation `none`, FEXCore 2603 with both 32-bit and 64-bit emulators set to FEXCore, FEXCore preset `Intermediate`, Box64 0.3.6 preset `Compatibility`. USB stay-awake remains 2. Do Not Disturb was temporarily enabled for UI automation (previously off).
+Resumed on Windows with the same S24 FE (`R5CY34DN31A`), GameNative 0.9.2, and driver `xd-fc066b9`. Both Heaven containers were read back: DXVK `async-1.10.3`, BCn Emulation `none`, FEXCore 2603 with both 32-bit and 64-bit emulators set to FEXCore, FEXCore preset `Intermediate`, Box64 0.3.6 preset `Compatibility`. USB stay-awake remains 2. Do Not Disturb was temporarily enabled for UI automation (previously off).
 
 `gn_driver.py` now accepts `get`, `options`, and `set` with `--tab Emulation` for the preset dropdowns; Graphics remains the default. All existing commands retain their arguments, and argparse adds help and rejects unsupported tabs before accessing the phone. The new tab navigation and a saved FEXCore preset change were verified on the phone; Python compilation and `git diff --check` passed. Commands are in `docs/game-setup.md`.
 
@@ -708,7 +708,7 @@ direction and exact next steps. No new driver default was enabled or phone artif
 
 Resumed from the handoff's next step 2 on the Mac. The S24 FE connects over wireless debugging
 (this Mac is paired; another phone was on USB). `run.py` now selects the transport whose
-`ro.serialno` is `RZCY90ZYQXZ` and reconnects after a Wi-Fi drop: one mid-run drop on this day
+`ro.serialno` is `R5CY34DN31A` and reconnects after a Wi-Fi drop: one mid-run drop on this day
 ended a run as `phone-lost` without a reboot or GPU event (all six counters 0). Per the user, the
 screen now stays on while on AC or USB power (`stay_on_while_plugged_in=3`), because the phone
 charges from a wall charger; the scripts set that value and still restore whatever they found.
@@ -1816,9 +1816,39 @@ térmico y `--fixed-clocks`. La compilación del driver pasó; ELF actual:
 `5CEBA2D8519F81651906AD9DD1968541BC631B51B46027145B3E180D4D6243C5`.
 También pasaron `compileall`, ambos `--help` y `git diff --check`.
 
-No se ejecutó todavía la comparación instrumentada: el único ADB conectado en
-este PC es `R5CY34DN31A`, no el S24 FE objetivo `RZCY90ZYQXZ`, y no se tocó el
-dispositivo equivocado. Falta repetir `xdtest draws` con el teléfono objetivo y
+La comparación instrumentada aún no se ha ejecutado en esta sesión; el ADB
+conectado sí es el S24 FE `R5CY34DN31A`. Falta repetir `xdtest draws` con el
 `--fixed-clocks`, revisar los `draw_stats` de 50.000 draws directos frente a un
 `vkCmdDrawIndirect`, y solo después decidir qué coste común merece una
 optimización.
+
+### 2026-12-04: primera lectura de `DRAWSTATS` con clocks controlados
+
+El teléfono correcto es `R5CY34DN31A` (Galaxy S24 FE SM-S721B/DS). Se ejecutó
+`experiments/2026-12-04/drawstats-fixed.json` con seis pares AB/BA del mismo
+ELF, `--tests draws --fixed-clocks --cpu 9 --max-start-temp 50`. Los 12
+intentos pasaron sin page faults, resets, timeouts ni hangs:
+`results/2026-12-04_094501-compare/`.
+
+El contador agregado muestra, de forma repetida:
+
+- directo: `direct_cmd=50000`, `before=50000`, `states=50000`, `desc=50000`,
+  `direct_pkt_calls=50000`, `direct_pkt_emits=50000`;
+- indirecto: `indirect_cmd=1`, `indirect_max=50000`, `before=1`, `states=1`,
+  `desc=1`, `indirect_pkt_calls=1`, `indirect_pkt_emits=1`;
+- ambos: `flush=5/3`, `prefetch=2`, `first=1`, `vbo=0`, `shaders=2` en la
+  variante sin estado que se repite en el command buffer.
+
+La evidencia actual apunta al trabajo común repetido de estado gráfico,
+descriptors y paquete directo, no a cache flush ni al prefetch como coste
+dominante. La variante con descriptor/push constants puede reactivar prefetch
+por draw (`prefetch=100000`, `first=50000`, `shaders=100000`), por lo que se
+conservan ambos casos en `results.json`.
+
+Cuatro pares mantuvieron 400 MHz GPU y 1632 MHz X4 durante todas las muestras.
+Los pares 3 y 5 tuvieron clocks superiores en el baseline aunque el modo fijo
+estaba solicitado; se excluyen de cualquier conclusión temporal. En los cuatro
+pares válidos, el mismo ELF dio CPU directo mediano `0.082 µs`, indirecto
+`0.0015 µs`, y GPU directo `0.121 µs` frente a indirecto `0.083 µs`. Esto
+confirma la magnitud del diferencial, pero aún no justifica una optimización
+concreta.

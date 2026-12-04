@@ -1,0 +1,21 @@
+{
+  "purpose": "Repeat the draw-path microbenchmark at fixed clocks while collecting aggregate direct/indirect counters",
+  "variants": [
+    {
+      "name": "baseline",
+      "library": "driver/build-android/vulkan.radeon.so",
+      "sha256": "5ceba2d8519f81651906ad9dd1968541bc631b51b46027145b3e180d4d6243c5",
+      "env": {
+        "RADV_XCLIPSE_LOG": "0"
+      }
+    },
+    {
+      "name": "repeat",
+      "library": "driver/build-android/vulkan.radeon.so",
+      "sha256": "5ceba2d8519f81651906ad9dd1968541bc631b51b46027145b3e180d4d6243c5",
+      "env": {
+        "RADV_XCLIPSE_LOG": "0"
+      }
+    }
+  ]
+}

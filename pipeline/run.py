@@ -47,7 +47,7 @@ ADB = shutil.which("adb") or str(Path.home() / "platform-tools" / f"adb{EXE}")
 # these scripts start has mDNS off; reconnect_wireless() uses the remembered IP:port instead. A
 # server that is already running keeps its setting: restart it with ADB_MDNS=0 adb start-server.
 os.environ.setdefault("ADB_MDNS", "0")
-PHONE_SERIAL = "RZCY90ZYQXZ"  # the Galaxy S24 FE's ro.serialno, also its USB serial
+PHONE_SERIAL = "R5CY34DN31A"  # the Galaxy S24 FE's ro.serialno, also its USB serial
 # Holds the screen on while on AC or USB power (1 | 2), so a wall charger works with wireless adb.
 STAY_ON_CMD = "settings put global stay_on_while_plugged_in 3"
 _SELECTED: dict = {}  # select_phone() state: "done", and "auto" once it set ANDROID_SERIAL

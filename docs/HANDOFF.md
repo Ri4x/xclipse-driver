@@ -12,8 +12,8 @@ driver switches).
 
 ## Phone and its state
 
-Galaxy S24 FE SM-S721B, Exynos 2400e / Xclipse 940, **Android 17** (SDK 37, build S721BXXUEEZIF,
-updated since 2026-10-18), serial `RZCY90ZYQXZ`, 7.4 GB RAM with 12 GB zram.
+Galaxy S24 FE SM-S721B/DS, Exynos 2400e / Xclipse 940, **Android 17** (SDK 37, build S721BXXSFEZJ1,
+updated since 2026-10-18), serial `R5CY34DN31A`, 7.4 GB RAM with 12 GB zram.
 
 - Connects to this Mac over USB (last used) or wireless debugging. Start adb with
   `ADB_MDNS=0 adb start-server`; see `AGENTS.md` for the "No route to host" fix. Wireless
