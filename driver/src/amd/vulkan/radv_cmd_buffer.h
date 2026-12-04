@@ -652,6 +652,7 @@ struct radv_cmd_buffer {
 
    /* Aggregate draw-path counters. Enabled once per command buffer by RADV_XCLIPSE_PERF. */
    bool draw_stats_enabled;
+   bool draw_stats_indirect;
    struct vk_xclipse_draw_stats draw_stats;
 };
 

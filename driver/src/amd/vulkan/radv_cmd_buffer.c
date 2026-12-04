@@ -50,6 +50,7 @@
 #include "aco_interface.h"
 
 #include "util/compiler.h"
+#include "util/os_time.h"
 #include "util/fast_idiv_by_const.h"
 #include "util/perf/u_trace.h"
 #include "radv_xclipse_prof.h"
@@ -75,6 +76,23 @@ enum {
       if (unlikely((cmd_buffer)->draw_stats_enabled))                                                 \
          (cmd_buffer)->draw_stats.member++;                                                           \
    } while (0)
+
+ALWAYS_INLINE static uint64_t
+radv_draw_stats_time_start(const struct radv_cmd_buffer *cmd_buffer)
+{
+   return unlikely(cmd_buffer->draw_stats_enabled) ? os_time_get_nano() : 0;
+}
+
+ALWAYS_INLINE static void
+radv_draw_stats_time_end(struct radv_cmd_buffer *cmd_buffer, bool indirect, uint64_t start, uint64_t *direct_ns,
+                         uint64_t *indirect_ns)
+{
+   if (!start)
+      return;
+
+   const uint64_t elapsed = os_time_get_nano() - start;
+   *(indirect ? indirect_ns : direct_ns) += elapsed;
+}
 
 static void radv_handle_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                          VkImageLayout src_layout, VkImageLayout dst_layout, uint32_t src_family_index,
@@ -7414,6 +7432,7 @@ radv_flush_streamout_descriptors(struct radv_cmd_buffer *cmd_buffer)
 ALWAYS_INLINE static void
 radv_upload_graphics_shader_descriptors(struct radv_cmd_buffer *cmd_buffer)
 {
+   const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
    struct radv_descriptor_state *descriptors_state =
       radv_get_descriptors_state(cmd_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS);
    const VkShaderStageFlags stages = VK_SHADER_STAGE_ALL_GRAPHICS;
@@ -7448,6 +7467,10 @@ radv_upload_graphics_shader_descriptors(struct radv_cmd_buffer *cmd_buffer)
    const VkShaderStageFlags pc_stages = radv_must_flush_constants(cmd_buffer, stages, VK_PIPELINE_BIND_POINT_GRAPHICS);
    if (pc_stages)
       radv_flush_constants(cmd_buffer, pc_stages, VK_PIPELINE_BIND_POINT_GRAPHICS);
+
+   radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
+                            &cmd_buffer->draw_stats.direct_descriptors_ns,
+                            &cmd_buffer->draw_stats.indirect_descriptors_ns);
 }
 
 struct radv_prim_vertex_count {
@@ -11642,6 +11665,7 @@ radv_invalidate_vertex_draw_state(struct radv_cmd_buffer *cmd_buffer)
 static void
 radv_cs_emit_draw_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t vertex_count, uint32_t use_opaque)
 {
+   const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
 
@@ -11654,6 +11678,9 @@ radv_cs_emit_draw_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t vertex_cou
    radeon_end();
 
    radv_gfx12_emit_wa(device, &cmd_buffer->state, cs);
+
+   radv_draw_stats_time_end(cmd_buffer, false, stats_start, &cmd_buffer->draw_stats.direct_packet_ns,
+                            &cmd_buffer->draw_stats.indirect_packet_ns);
 }
 
 /**
@@ -11665,8 +11692,9 @@ radv_cs_emit_draw_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t vertex_cou
  */
 static void
 radv_cs_emit_draw_indexed_packet(struct radv_cmd_buffer *cmd_buffer, uint64_t index_va, uint32_t max_index_count,
-                                 uint32_t index_count, bool not_eop)
+                                  uint32_t index_count, bool not_eop)
 {
+   const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
 
@@ -11686,13 +11714,17 @@ radv_cs_emit_draw_indexed_packet(struct radv_cmd_buffer *cmd_buffer, uint64_t in
    radeon_end();
 
    radv_gfx12_emit_wa(device, &cmd_buffer->state, cs);
+
+   radv_draw_stats_time_end(cmd_buffer, false, stats_start, &cmd_buffer->draw_stats.direct_packet_ns,
+                            &cmd_buffer->draw_stats.indirect_packet_ns);
 }
 
 /* MUST inline this function to avoid massive perf loss in drawoverhead */
 ALWAYS_INLINE static void
 radv_cs_emit_indirect_draw_packet(struct radv_cmd_buffer *cmd_buffer, bool indexed, uint32_t draw_count,
-                                  uint64_t count_va, uint32_t stride, bool use_multi)
+                                   uint64_t count_va, uint32_t stride, bool use_multi)
 {
+   const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
    const unsigned di_src_sel = indexed ? V_0287F0_DI_SRC_SEL_DMA : V_0287F0_DI_SRC_SEL_AUTO_INDEX;
@@ -11740,6 +11772,9 @@ radv_cs_emit_indirect_draw_packet(struct radv_cmd_buffer *cmd_buffer, bool index
    radv_gfx12_emit_wa(device, &cmd_buffer->state, cs);
 
    cmd_buffer->state.uses_draw_indirect = true;
+
+   radv_draw_stats_time_end(cmd_buffer, true, stats_start, &cmd_buffer->draw_stats.direct_packet_ns,
+                            &cmd_buffer->draw_stats.indirect_packet_ns);
 }
 
 ALWAYS_INLINE static void
@@ -13858,6 +13893,7 @@ radv_validate_dynamic_states(struct radv_cmd_buffer *cmd_buffer, uint64_t dynami
 static void
 radv_emit_all_graphics_states(struct radv_cmd_buffer *cmd_buffer, const struct radv_draw_info *info)
 {
+   const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
 
@@ -14092,6 +14128,9 @@ radv_emit_all_graphics_states(struct radv_cmd_buffer *cmd_buffer, const struct r
       radv_emit_scissor_state(cmd_buffer);
       cmd_buffer->cs->b->context_roll = false;
    }
+
+   radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
+                            &cmd_buffer->draw_stats.direct_states_ns, &cmd_buffer->draw_stats.indirect_states_ns);
 }
 
 static void
@@ -14237,10 +14276,12 @@ radv_before_draw(struct radv_cmd_buffer *cmd_buffer, const struct radv_draw_info
    }
 
    if (info->indirect_va) {
+      cmd_buffer->draw_stats_indirect = true;
       RADV_DRAW_STATS_INC(cmd_buffer, indirect_commands);
       if (cmd_buffer->draw_stats_enabled)
          cmd_buffer->draw_stats.indirect_max_draws += info->count;
    } else {
+      cmd_buffer->draw_stats_indirect = false;
       RADV_DRAW_STATS_INC(cmd_buffer, direct_commands);
       if (cmd_buffer->draw_stats_enabled)
          cmd_buffer->draw_stats.direct_draws += drawCount;
@@ -14320,16 +14361,24 @@ radv_before_draw(struct radv_cmd_buffer *cmd_buffer, const struct radv_draw_info
       radv_gfx12_emit_buffered_regs(device, cs);
    }
 
-   if (cmd_buffer->state.flush_bits)
+   if (cmd_buffer->state.flush_bits) {
+      const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
       radv_emit_cache_flush(cmd_buffer);
+      radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
+                               &cmd_buffer->draw_stats.direct_flush_ns, &cmd_buffer->draw_stats.indirect_flush_ns);
+   }
 
    /* <-- CUs are idle here if shaders are synchronized. */
 
    if (has_prefetch) {
+      const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
       /* Only prefetch the vertex shader and VBO descriptors in order to start the draw as soon as
        * possible.
        */
       radv_emit_graphics_prefetch(cmd_buffer, true);
+      radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
+                               &cmd_buffer->draw_stats.direct_prefetch_ns,
+                               &cmd_buffer->draw_stats.indirect_prefetch_ns);
    }
 
    if (device->sqtt.bo && !dgc)
@@ -14364,6 +14413,8 @@ radv_before_taskmesh_draw(struct radv_cmd_buffer *cmd_buffer, const struct radv_
     */
    if (unlikely(!info->count))
       return false;
+
+   cmd_buffer->draw_stats_indirect = !!info->indirect_va;
 
    if (cmd_buffer->state.dirty & RADV_CMD_DIRTY_GRAPHICS_SHADERS) {
       radv_bind_graphics_shaders(cmd_buffer);
@@ -14458,8 +14509,13 @@ radv_after_draw(struct radv_cmd_buffer *cmd_buffer)
    /* Start prefetches after the draw has been started. Both will run in parallel, but starting the
     * draw first is more important.
     */
-   if (has_prefetch)
+   if (has_prefetch) {
+      const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
       radv_emit_graphics_prefetch(cmd_buffer, false);
+      radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
+                               &cmd_buffer->draw_stats.direct_prefetch_ns,
+                               &cmd_buffer->draw_stats.indirect_prefetch_ns);
+   }
 
    /* Workaround for a VGT hang when streamout is enabled.
     * It must be done after drawing.

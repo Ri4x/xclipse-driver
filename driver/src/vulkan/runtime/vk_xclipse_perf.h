@@ -45,6 +45,16 @@ struct vk_xclipse_draw_stats {
    uint64_t direct_packets;
    uint64_t indirect_packet_calls;
    uint64_t indirect_packets;
+   uint64_t direct_states_ns;
+   uint64_t indirect_states_ns;
+   uint64_t direct_descriptors_ns;
+   uint64_t indirect_descriptors_ns;
+   uint64_t direct_flush_ns;
+   uint64_t indirect_flush_ns;
+   uint64_t direct_prefetch_ns;
+   uint64_t indirect_prefetch_ns;
+   uint64_t direct_packet_ns;
+   uint64_t indirect_packet_ns;
 };
 
 /* Cached after the first call; safe on any thread. */

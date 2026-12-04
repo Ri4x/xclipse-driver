@@ -213,7 +213,12 @@ vk_xclipse_perf_draw_stats(const struct vk_xclipse_draw_stats *stats)
 
    xperf_log("[DRAWSTATS] direct_cmd=%llu direct_draw=%llu indirect_cmd=%llu indirect_max=%llu "
              "before=%llu states=%llu desc=%llu flush=%llu/%llu prefetch=%llu first=%llu "
-             "vbo=%llu shaders=%llu direct_pkt=%llu/%llu indirect_pkt=%llu/%llu",
+             "vbo=%llu shaders=%llu direct_pkt=%llu/%llu indirect_pkt=%llu/%llu "
+             "direct_states_ns=%llu indirect_states_ns=%llu "
+             "direct_descriptors_ns=%llu indirect_descriptors_ns=%llu "
+             "direct_flush_ns=%llu indirect_flush_ns=%llu "
+             "direct_prefetch_ns=%llu indirect_prefetch_ns=%llu "
+             "direct_packet_ns=%llu indirect_packet_ns=%llu",
              (unsigned long long)stats->direct_commands, (unsigned long long)stats->direct_draws,
              (unsigned long long)stats->indirect_commands, (unsigned long long)stats->indirect_max_draws,
              (unsigned long long)stats->before_draw_calls, (unsigned long long)stats->graphics_state_calls,
@@ -222,7 +227,12 @@ vk_xclipse_perf_draw_stats(const struct vk_xclipse_draw_stats *stats)
              (unsigned long long)stats->prefetch_first_stage, (unsigned long long)stats->prefetch_vbo_requests,
              (unsigned long long)stats->prefetch_shader_requests, (unsigned long long)stats->direct_packet_calls,
              (unsigned long long)stats->direct_packets, (unsigned long long)stats->indirect_packet_calls,
-             (unsigned long long)stats->indirect_packets);
+             (unsigned long long)stats->indirect_packets, (unsigned long long)stats->direct_states_ns,
+             (unsigned long long)stats->indirect_states_ns, (unsigned long long)stats->direct_descriptors_ns,
+             (unsigned long long)stats->indirect_descriptors_ns, (unsigned long long)stats->direct_flush_ns,
+             (unsigned long long)stats->indirect_flush_ns, (unsigned long long)stats->direct_prefetch_ns,
+             (unsigned long long)stats->indirect_prefetch_ns, (unsigned long long)stats->direct_packet_ns,
+             (unsigned long long)stats->indirect_packet_ns);
 }
 
 static void
