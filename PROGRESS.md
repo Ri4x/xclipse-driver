@@ -100,3 +100,17 @@ inicio y varió entre 44–53 °C durante la batería de pruebas.
 La referencia confirma que el cuello de draws pequeños sigue abierto, mientras
 la compilación de shaders es una ventaja reproducible de RADV. No se cambió
 ningún default.
+
+## Continuación en fork propio
+
+Se creó `https://github.com/Ri4x/xclipse-driver` como fork de
+`https://github.com/aaditya-v-more/xclipse-driver`, conservando el historial.
+La rama activa `xclipse940-optimized` contiene los commits locales y fue subida
+al fork. La configuración Git queda:
+
+```text
+origin   https://github.com/Ri4x/xclipse-driver.git
+upstream https://github.com/aaditya-v-more/xclipse-driver.git
+```
+
+No se modificó el repositorio original ni se abrió Pull Request.

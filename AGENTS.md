@@ -25,7 +25,12 @@ Check the latest dated entries in `docs/PROGRESS.md` for work since the last han
 
 ## Repo and workflow
 
-- Private GitHub repo: `aaditya-v-more/xclipse-driver`, default branch `main`.
+- Original project: `aaditya-v-more/xclipse-driver`, default branch `main`.
+- Active continuation fork: `Ri4x/xclipse-driver`. Use `origin` for the fork and
+  `upstream` for the original project. Development work goes to
+  `xclipse940-optimized` (or a named topic branch), not directly to upstream.
+  Never push to upstream or open a pull request without the user's explicit
+  authorization.
 - Inspect `git status` before editing or committing, and preserve changes from other sessions. Coordinate edits if both agents are active in the same checkout.
 - **Standing instruction from the user (2026-10-10): commit and push as you work.** Push after each meaningful step instead of batching.
 - Commits are authored as Aaditya More with GitHub's no-reply address, set in the repo-local git config:
