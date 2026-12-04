@@ -1716,3 +1716,13 @@ Samsung/RADV: FP32 2,420/2,420 GFLOPS; shader copy 34.6/34.6 GB/s;
 0.199/0.209 µs; GPU por draw 0.144/0.191 µs; compilación mediana 12.5/4.31 ms;
 primera compilación 17.1/5.18 ms. RADV conserva la ventaja de compilación
 (2.90x mediana, 3.31x primera) y el coste abierto de draws pequeños.
+
+### 2026-12-04: fork de continuación configurado
+
+Por solicitud del usuario, se creó el fork
+`https://github.com/Ri4x/xclipse-driver` desde
+`https://github.com/aaditya-v-more/xclipse-driver`. Se conservaron el historial,
+las licencias y los créditos. Git quedó configurado con `origin` apuntando al fork
+y `upstream` al proyecto original. La rama `xclipse940-optimized` contiene y
+publica los avances de esta sesión (`d88828a`); no se modificó upstream ni se
+abrió Pull Request.
