@@ -15,6 +15,7 @@
 #include "ac_vcn.h"
 
 #include "vk_command_buffer.h"
+#include "vk_xclipse_perf.h"
 
 #include "radv_device.h"
 #include "radv_image_view.h"
@@ -648,6 +649,10 @@ struct radv_cmd_buffer {
    const struct radv_shader *xprof_ps;
    uintptr_t xprof_op; /* the function that began the current meta op (field profiler) */
    uint32_t xprof_rt;  /* pass slot + 1 opened by the current rendering, 0 outside one */
+
+   /* Aggregate draw-path counters. Enabled once per command buffer by RADV_XCLIPSE_PERF. */
+   bool draw_stats_enabled;
+   struct vk_xclipse_draw_stats draw_stats;
 };
 
 struct radv_msrtss_transient {

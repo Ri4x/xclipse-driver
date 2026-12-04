@@ -204,6 +204,27 @@ vk_xclipse_perf_present(void)
    xperf_maybe_report();
 }
 
+void
+vk_xclipse_perf_draw_stats(const struct vk_xclipse_draw_stats *stats)
+{
+   if (!vk_xclipse_perf_enabled() ||
+       (!stats->direct_commands && !stats->indirect_commands))
+      return;
+
+   xperf_log("[DRAWSTATS] direct_cmd=%llu direct_draw=%llu indirect_cmd=%llu indirect_max=%llu "
+             "before=%llu states=%llu desc=%llu flush=%llu/%llu prefetch=%llu first=%llu "
+             "vbo=%llu shaders=%llu direct_pkt=%llu/%llu indirect_pkt=%llu/%llu",
+             (unsigned long long)stats->direct_commands, (unsigned long long)stats->direct_draws,
+             (unsigned long long)stats->indirect_commands, (unsigned long long)stats->indirect_max_draws,
+             (unsigned long long)stats->before_draw_calls, (unsigned long long)stats->graphics_state_calls,
+             (unsigned long long)stats->graphics_descriptor_calls, (unsigned long long)stats->cache_flush_calls,
+             (unsigned long long)stats->cache_flush_emits, (unsigned long long)stats->prefetch_calls,
+             (unsigned long long)stats->prefetch_first_stage, (unsigned long long)stats->prefetch_vbo_requests,
+             (unsigned long long)stats->prefetch_shader_requests, (unsigned long long)stats->direct_packet_calls,
+             (unsigned long long)stats->direct_packets, (unsigned long long)stats->indirect_packet_calls,
+             (unsigned long long)stats->indirect_packets);
+}
+
 static void
 xperf_maybe_report(void)
 {

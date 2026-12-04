@@ -318,6 +318,31 @@ def driver_log(since: str) -> list[str]:
     return [line for line in lines if any(k in line.lower() for k in keep)][-80:]
 
 
+def draw_stats_log(since: str) -> list[dict]:
+    """Read aggregated RADV draw counters without retaining unrelated logcat output."""
+    lines = adb("logcat", "-d", "-v", "time", "-T", since, "-s", "RADV_PERF:I", "*:S",
+                timeout=60).stdout.splitlines()
+    stats = []
+    for line in lines:
+        marker = line.find("[DRAWSTATS]")
+        if marker < 0:
+            continue
+        row = {}
+        for token in line[marker + len("[DRAWSTATS]"):].split():
+            key, separator, value = token.partition("=")
+            if not separator:
+                continue
+            if "/" in value:
+                left, right = value.split("/", 1)
+                row[f"{key}_calls"] = int(left)
+                row[f"{key}_emits"] = int(right)
+            else:
+                row[key] = int(value)
+        if row:
+            stats.append(row)
+    return stats
+
+
 def run_test(driver: str, test: str, run_dir: Path, known_records: set[str],
              extra_env: list[str], *, library: str | None = None, cpu: int | None = None) -> dict:
     spec = library or ("stock" if driver == "stock" else f"{PHONE_DIR}/vulkan.radeon.so")
@@ -354,7 +379,8 @@ def run_test(driver: str, test: str, run_dir: Path, known_records: set[str],
     if stderr.strip():
         result["progress"] = stderr.strip().splitlines()[-6:]
 
-    if phone_state() != "device":
+    phone_ready = phone_state() == "device"
+    if not phone_ready:
         result["status"] = "phone-reboot"
         result["phone_back"] = wait_for_phone()
         if result["phone_back"]:
@@ -371,6 +397,8 @@ def run_test(driver: str, test: str, run_dir: Path, known_records: set[str],
                 result["status"] = "gpu-hang"
         if result["status"] != "pass" and driver != "stock":
             result["driver_log"] = driver_log(since)
+    if phone_ready and driver != "stock" and any(v == "RADV_XCLIPSE_PERF=1" for v in extra_env):
+        result["draw_stats"] = draw_stats_log(since)
     return result
 
 

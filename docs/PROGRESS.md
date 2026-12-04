@@ -1795,3 +1795,30 @@ en el baseline, `0.166 / 0.121` con push constants y `0.206 / 0.113` con
 descriptor alternado (CPU/GPU). Por tanto, estas cifras son un mapa de coste,
 no todavía una decisión de optimización; las comparaciones del driver deberán
 alternar orden y controlar clocks/temperatura.
+
+### 2026-12-04: contadores agregados para la ruta común de draws
+
+Se añadió instrumentación activada por `RADV_XCLIPSE_PERF=1` o
+`debug.radv_xclipse_perf=1`. Cada command buffer reinicia contadores y emite una
+sola línea `[DRAWSTATS]` al terminar, nunca una línea por draw. La línea separa:
+
+- comandos/direct draws frente a comandos indirectos y su `indirect_max`;
+- llamadas a `radv_before_draw`, `radv_emit_all_graphics_states` y
+  `radv_upload_graphics_shader_descriptors`;
+- llamadas/emisiones reales de `radv_emit_cache_flush`;
+- llamadas de prefetch, fase inicial, solicitudes VBO y solicitudes de shader;
+- llamadas y paquetes directos frente a llamadas y paquetes indirectos.
+
+`pipeline/run.py` ahora conserva esas líneas como `draw_stats` estructurado en
+`results.json`. `pipeline/compare.py` activa el contador automáticamente para
+las variantes RADV y mantiene la comparación AB/BA, afinidad de CPU, límite
+térmico y `--fixed-clocks`. La compilación del driver pasó; ELF actual:
+`5CEBA2D8519F81651906AD9DD1968541BC631B51B46027145B3E180D4D6243C5`.
+También pasaron `compileall`, ambos `--help` y `git diff --check`.
+
+No se ejecutó todavía la comparación instrumentada: el único ADB conectado en
+este PC es `R5CY34DN31A`, no el S24 FE objetivo `RZCY90ZYQXZ`, y no se tocó el
+dispositivo equivocado. Falta repetir `xdtest draws` con el teléfono objetivo y
+`--fixed-clocks`, revisar los `draw_stats` de 50.000 draws directos frente a un
+`vkCmdDrawIndirect`, y solo después decidir qué coste común merece una
+optimización.

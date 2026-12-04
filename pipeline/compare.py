@@ -171,7 +171,10 @@ def main():
                     thread = threading.Thread(target=sample, daemon=True)
                     thread.start()
                     try:
-                        env = [f"{k}={val}" for k, val in v.get("env", {}).items()]
+                        env_values = dict(v.get("env", {}))
+                        if v["library"] != "stock":
+                            env_values.setdefault("RADV_XCLIPSE_PERF", "1")
+                        env = [f"{k}={val}" for k, val in env_values.items()]
                         r = run.run_test(v["name"] if v["library"] != "stock" else "stock", test,
                                          folder, known, env, library=v["phone_library"], cpu=args.cpu)
                     finally:

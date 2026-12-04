@@ -53,6 +53,7 @@
 #include "util/fast_idiv_by_const.h"
 #include "util/perf/u_trace.h"
 #include "radv_xclipse_prof.h"
+#include "vk_xclipse_perf.h"
 
 enum {
    RADV_PREFETCH_VBO_DESCRIPTORS = (1 << 0),
@@ -68,6 +69,12 @@ enum {
                                 RADV_PREFETCH_PS | RADV_PREFETCH_MS),
    RADV_PREFETCH_GRAPHICS = (RADV_PREFETCH_VBO_DESCRIPTORS | RADV_PREFETCH_GFX_SHADERS),
 };
+
+#define RADV_DRAW_STATS_INC(cmd_buffer, member)                                                        \
+   do {                                                                                               \
+      if (unlikely((cmd_buffer)->draw_stats_enabled))                                                 \
+         (cmd_buffer)->draw_stats.member++;                                                           \
+   } while (0)
 
 static void radv_handle_image_transition(struct radv_cmd_buffer *cmd_buffer, struct radv_image *image,
                                          VkImageLayout src_layout, VkImageLayout dst_layout, uint32_t src_family_index,
@@ -2804,6 +2811,8 @@ radv_emit_shader_prefetch(struct radv_cmd_buffer *cmd_buffer, struct radv_shader
    if (!shader)
       return;
 
+   RADV_DRAW_STATS_INC(cmd_buffer, prefetch_shader_requests);
+
    struct radv_device *const device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = radv_get_pm4_cs(cmd_buffer);
    const uint64_t va = radv_shader_get_va(shader);
@@ -2820,6 +2829,10 @@ radv_emit_graphics_prefetch(struct radv_cmd_buffer *cmd_buffer, bool first_stage
    if (!mask)
       return;
 
+   RADV_DRAW_STATS_INC(cmd_buffer, prefetch_calls);
+   if (first_stage_only)
+      RADV_DRAW_STATS_INC(cmd_buffer, prefetch_first_stage);
+
    /* Fast prefetch path for starting draws as soon as possible. */
    if (first_stage_only)
       mask &= RADV_PREFETCH_VS | RADV_PREFETCH_VBO_DESCRIPTORS | RADV_PREFETCH_MS;
@@ -2830,8 +2843,10 @@ radv_emit_graphics_prefetch(struct radv_cmd_buffer *cmd_buffer, bool first_stage
    if (mask & RADV_PREFETCH_MS)
       radv_emit_shader_prefetch(cmd_buffer, cmd_buffer->state.shaders[MESA_SHADER_MESH]);
 
-   if (mask & RADV_PREFETCH_VBO_DESCRIPTORS)
+   if (mask & RADV_PREFETCH_VBO_DESCRIPTORS) {
+      RADV_DRAW_STATS_INC(cmd_buffer, prefetch_vbo_requests);
       radv_cp_dma_prefetch(cmd_buffer, state->vb_va, state->vb_size);
+   }
 
    if (mask & RADV_PREFETCH_TCS)
       radv_emit_shader_prefetch(cmd_buffer, cmd_buffer->state.shaders[MESA_SHADER_TESS_CTRL]);
@@ -7403,6 +7418,8 @@ radv_upload_graphics_shader_descriptors(struct radv_cmd_buffer *cmd_buffer)
       radv_get_descriptors_state(cmd_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS);
    const VkShaderStageFlags stages = VK_SHADER_STAGE_ALL_GRAPHICS;
 
+   RADV_DRAW_STATS_INC(cmd_buffer, graphics_descriptor_calls);
+
    if (cmd_buffer->state.dirty & RADV_CMD_DIRTY_VERTEX_BUFFER) {
       radv_flush_vertex_descriptors(cmd_buffer);
       cmd_buffer->state.dirty &= ~RADV_CMD_DIRTY_VERTEX_BUFFER;
@@ -8212,6 +8229,8 @@ radv_BeginCommandBuffer(VkCommandBuffer commandBuffer, const VkCommandBufferBegi
    VkResult result = VK_SUCCESS;
 
    vk_command_buffer_begin(&cmd_buffer->vk, pBeginInfo);
+   cmd_buffer->draw_stats_enabled = vk_xclipse_perf_enabled();
+   memset(&cmd_buffer->draw_stats, 0, sizeof(cmd_buffer->draw_stats));
 
    if (cmd_buffer->qf == RADV_QUEUE_SPARSE)
       return result;
@@ -8971,6 +8990,9 @@ radv_EndCommandBuffer(VkCommandBuffer commandBuffer)
    VkResult result = radv_finalize_cmd_stream(device, cs);
    if (result != VK_SUCCESS)
       return vk_error(cmd_buffer, result);
+
+   if (cmd_buffer->draw_stats_enabled)
+      vk_xclipse_perf_draw_stats(&cmd_buffer->draw_stats);
 
    return vk_command_buffer_end(&cmd_buffer->vk);
 }
@@ -11623,6 +11645,8 @@ radv_cs_emit_draw_packet(struct radv_cmd_buffer *cmd_buffer, uint32_t vertex_cou
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
 
+   RADV_DRAW_STATS_INC(cmd_buffer, direct_packets);
+
    radeon_begin(cs);
    radeon_emit(PKT3(PKT3_DRAW_INDEX_AUTO, 1, cmd_buffer->state.cond_render.enabled));
    radeon_emit(vertex_count);
@@ -11645,6 +11669,8 @@ radv_cs_emit_draw_indexed_packet(struct radv_cmd_buffer *cmd_buffer, uint64_t in
 {
    const struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    struct radv_cmd_stream *cs = cmd_buffer->cs;
+
+   RADV_DRAW_STATS_INC(cmd_buffer, direct_packets);
 
    radeon_begin(cs);
    radeon_emit(PKT3(PKT3_DRAW_INDEX_2, 4, cmd_buffer->state.cond_render.enabled));
@@ -11676,6 +11702,8 @@ radv_cs_emit_indirect_draw_packet(struct radv_cmd_buffer *cmd_buffer, bool index
    const bool sqtt_en = !!device->sqtt.bo;
    bool predicating = cmd_buffer->state.cond_render.enabled;
    assert(base_reg);
+
+   RADV_DRAW_STATS_INC(cmd_buffer, indirect_packets);
 
    radv_invalidate_vertex_draw_state(cmd_buffer);
 
@@ -12111,6 +12139,8 @@ radv_emit_direct_draw_packets(struct radv_cmd_buffer *cmd_buffer, const struct r
    struct radv_cmd_stream *cs = cmd_buffer->cs;
    uint32_t last_start = 0;
 
+   RADV_DRAW_STATS_INC(cmd_buffer, direct_packet_calls);
+
    vk_foreach_multi_draw (draw, i, minfo, drawCount, stride) {
       if (!i)
          radv_emit_userdata_vertex(cmd_buffer, info, draw->firstVertex);
@@ -12334,6 +12364,8 @@ radv_emit_indirect_draw_packets(struct radv_cmd_buffer *cmd_buffer, const struct
    const bool draw_id_enable = cmd_buffer->state.uses_drawid;
    const bool use_multi = info->count > 1 || info->count_va || draw_id_enable;
    struct radv_cmd_stream *cs = cmd_buffer->cs;
+
+   RADV_DRAW_STATS_INC(cmd_buffer, indirect_packet_calls);
 
    radv_emit_indirect_buffer(cs, info->indirect_va, false);
 
@@ -13829,6 +13861,8 @@ radv_emit_all_graphics_states(struct radv_cmd_buffer *cmd_buffer, const struct r
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
 
+   RADV_DRAW_STATS_INC(cmd_buffer, graphics_state_calls);
+
    const uint64_t dynamic_states = cmd_buffer->state.dirty_dynamic & radv_get_needed_dynamic_states(cmd_buffer);
    if (cmd_buffer->state.dirty & (RADV_CMD_DIRTY_GRAPHICS_PIPELINE | RADV_CMD_DIRTY_GRAPHICS_SHADERS)) {
       cmd_buffer->state.dirty |= RADV_CMD_DIRTY_OVERRIDE_VRS_STATE;
@@ -14174,6 +14208,8 @@ radv_before_draw(struct radv_cmd_buffer *cmd_buffer, const struct radv_draw_info
    const bool has_prefetch = pdev->info.gfx_level >= GFX7;
    struct radv_cmd_stream *cs = cmd_buffer->cs;
 
+   RADV_DRAW_STATS_INC(cmd_buffer, before_draw_calls);
+
    if (unlikely(cmd_buffer->xprof_pass))
       radv_xprof_draw_slow(cmd_buffer, drawCount);
 
@@ -14198,6 +14234,16 @@ radv_before_draw(struct radv_cmd_buffer *cmd_buffer, const struct radv_draw_info
       /* Handle count == 0. */
       if (unlikely(!info->count && !info->strmout_va))
          return false;
+   }
+
+   if (info->indirect_va) {
+      RADV_DRAW_STATS_INC(cmd_buffer, indirect_commands);
+      if (cmd_buffer->draw_stats_enabled)
+         cmd_buffer->draw_stats.indirect_max_draws += info->count;
+   } else {
+      RADV_DRAW_STATS_INC(cmd_buffer, direct_commands);
+      if (cmd_buffer->draw_stats_enabled)
+         cmd_buffer->draw_stats.direct_draws += drawCount;
    }
 
    if (!info->indexed && pdev->info.gfx_level >= GFX7) {
@@ -16177,6 +16223,8 @@ radv_emit_cache_flush(struct radv_cmd_buffer *cmd_buffer)
    bool is_compute = cmd_buffer->qf == RADV_QUEUE_COMPUTE;
    struct radv_cmd_stream *cs = cmd_buffer->cs;
 
+   RADV_DRAW_STATS_INC(cmd_buffer, cache_flush_calls);
+
    /* Drain the deferred BCn post-decode flush here only. Every ordering path (draws, dispatches,
     * barriers, EndCommandBuffer, ExecuteCommands) passes through this function, so nothing can
     * slip past. A BC decode's own dispatch does not drain: decodes write disjoint regions. */
@@ -16207,6 +16255,7 @@ radv_emit_cache_flush(struct radv_cmd_buffer *cmd_buffer)
    radv_cs_emit_cache_flush(device->ws, cs, pdev->info.gfx_level, &cmd_buffer->gfx9_fence_idx,
                             cmd_buffer->gfx9_fence_va, cmd_buffer->state.flush_bits, &cmd_buffer->state.sqtt_flush_bits,
                             cmd_buffer->gfx9_eop_bug_va);
+   RADV_DRAW_STATS_INC(cmd_buffer, cache_flush_emits);
 
    if (radv_device_fault_detection_enabled(device))
       radv_cmd_buffer_trace_emit(cmd_buffer);
