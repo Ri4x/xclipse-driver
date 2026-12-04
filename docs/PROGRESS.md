@@ -1888,3 +1888,39 @@ modelo/MCP específicos para que cada herramienta use su configuración local.
 `SM-S721B` mediante ADB, rechaza ambigüedad y acepta `ANDROID_SERIAL` solo como
 anulación temporal. `compileall`, `run.py --help`, `game.py --help` y
 `git diff --check` pasaron. No se ejecutó una prueba GPU nueva en este hito.
+
+### 2026-12-04: nanosegundos agregados de la ruta de draw
+
+La instrumentación de `28426d2` se amplió para acumular nanosegundos por
+command buffer, separados entre directo e indirecto, sin emitir una línea por
+draw. `[DRAWSTATS]` ahora incluye `direct_*_ns` e `indirect_*_ns` para estados,
+descriptors, flush, prefetch y paquete. El tiempo de `radv_emit_cache_flush`
+abarca también los llamados de cierre del command buffer; por eso conserva la
+evidencia de `5/3` llamados/emisiones sin atribuirlos artificialmente a cada
+draw.
+
+Se repitió `xdtest draws` con el manifiesto
+`experiments/2026-12-04/drawpath-ns-fixed.json`, seis pares AB/BA, `--fixed-clocks`,
+afinidad X4 9 y límite inicial de 50 C. Los 12 intentos pasaron sin page faults,
+resets, timeouts ni hangs; todos mantuvieron GPU 400 MHz y X4 1632 MHz:
+`results/2026-12-04_101235-compare/`.
+
+Tabla de medianas, en **ns CPU por draw**. Directo usa las filas de 50.000
+draws con prefetch no reactivado por draw; indirecto usa una llamada con
+`indirect_max=50000`. Los acumulados originales permanecen en `results.json`.
+
+| Sección | Directo / draw | Indirecto / draw |
+|---|---:|---:|
+| Estados | 77.9 ns | 0.853 ns |
+| Descriptors | 74.7 ns | 0.0109 ns |
+| Flush | 0.00936 ns | 0.0617 ns |
+| Prefetch | 116.5 ns | 0.0281 ns |
+| Paquete | 64.7 ns | 0.0180 ns |
+
+La variante que reactiva prefetch por draw (`prefetch=100000`) dio, como
+referencia, 123.9 ns/draw en prefetch; estados subió a 245.3 ns/draw por el
+cambio de pipeline. El resultado mantiene como candidatos principales la
+emisión común de estados, descriptors y paquete directo. `cache_flush` sigue
+siendo un coste amortizado de command buffer, no un coste de 50.000 draws.
+El build Android pasó antes de la ejecución; el segundo binario medido tiene
+SHA-256 `fa95efc6c11e5ed904bcfada345032b1bcdd57b3cd9fcc42fdcad5cf5a54304d`.

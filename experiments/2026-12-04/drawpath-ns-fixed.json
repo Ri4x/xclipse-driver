@@ -1,0 +1,21 @@
+{
+  "purpose": "Aggregate CPU nanoseconds for direct and indirect draw-path sections at fixed clocks",
+  "variants": [
+    {
+      "name": "instrumented",
+      "library": "driver/build-android/vulkan.radeon.so",
+      "sha256": "fa95efc6c11e5ed904bcfada345032b1bcdd57b3cd9fcc42fdcad5cf5a54304d",
+      "env": {
+        "RADV_XCLIPSE_LOG": "0"
+      }
+    },
+    {
+      "name": "repeat",
+      "library": "driver/build-android/vulkan.radeon.so",
+      "sha256": "fa95efc6c11e5ed904bcfada345032b1bcdd57b3cd9fcc42fdcad5cf5a54304d",
+      "env": {
+        "RADV_XCLIPSE_LOG": "0"
+      }
+    }
+  ]
+}

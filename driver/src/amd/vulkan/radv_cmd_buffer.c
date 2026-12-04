@@ -14361,12 +14361,8 @@ radv_before_draw(struct radv_cmd_buffer *cmd_buffer, const struct radv_draw_info
       radv_gfx12_emit_buffered_regs(device, cs);
    }
 
-   if (cmd_buffer->state.flush_bits) {
-      const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
+   if (cmd_buffer->state.flush_bits)
       radv_emit_cache_flush(cmd_buffer);
-      radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
-                               &cmd_buffer->draw_stats.direct_flush_ns, &cmd_buffer->draw_stats.indirect_flush_ns);
-   }
 
    /* <-- CUs are idle here if shaders are synchronized. */
 
@@ -16274,6 +16270,7 @@ uint32_t radv_xclipse_bc_defer_skipped, radv_xclipse_bc_defer_drained;
 void
 radv_emit_cache_flush(struct radv_cmd_buffer *cmd_buffer)
 {
+   const uint64_t stats_start = radv_draw_stats_time_start(cmd_buffer);
    struct radv_device *device = radv_cmd_buffer_device(cmd_buffer);
    const struct radv_physical_device *pdev = radv_device_physical(device);
    bool is_compute = cmd_buffer->qf == RADV_QUEUE_COMPUTE;
@@ -16305,6 +16302,8 @@ radv_emit_cache_flush(struct radv_cmd_buffer *cmd_buffer)
 
    if (!cmd_buffer->state.flush_bits) {
       radv_describe_barrier_end_delayed(cmd_buffer);
+      radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
+                               &cmd_buffer->draw_stats.direct_flush_ns, &cmd_buffer->draw_stats.indirect_flush_ns);
       return;
    }
 
@@ -16332,6 +16331,9 @@ radv_emit_cache_flush(struct radv_cmd_buffer *cmd_buffer)
    cmd_buffer->pending_reset_query = false;
 
    radv_describe_barrier_end_delayed(cmd_buffer);
+
+   radv_draw_stats_time_end(cmd_buffer, cmd_buffer->draw_stats_indirect, stats_start,
+                            &cmd_buffer->draw_stats.direct_flush_ns, &cmd_buffer->draw_stats.indirect_flush_ns);
 }
 
 static enum radv_cmd_flush_bits
