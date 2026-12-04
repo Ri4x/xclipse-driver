@@ -43,6 +43,8 @@
 #include "tess_tesc.h"
 #include "tess_tese.h"
 #include "tiny_vert.h"
+#include "tiny_plain_vert.h"
+#include "tiny_desc_vert.h"
 #include "tri_frag.h"
 #include "tri_geom.h"
 #include "tri_vert.h"
@@ -221,7 +223,8 @@ static double median(const double *v, int n)
    X(vkCmdPipelineBarrier) X(vkCreateImage) X(vkDestroyImage) X(vkGetImageMemoryRequirements)       \
    X(vkBindImageMemory) X(vkCreateImageView) X(vkDestroyImageView) X(vkCmdBeginRendering)           \
    X(vkCmdEndRendering) X(vkCmdSetViewport) X(vkCmdSetScissor) X(vkCmdDraw)                         \
-   X(vkCmdCopyImageToBuffer) X(vkCreateQueryPool) X(vkDestroyQueryPool) X(vkCmdResetQueryPool)      \
+    X(vkCmdDrawIndirect) X(vkCmdCopyImageToBuffer) X(vkCreateQueryPool) X(vkDestroyQueryPool)      \
+    X(vkCmdResetQueryPool)                                                                            \
    X(vkCmdWriteTimestamp) X(vkGetQueryPoolResults) X(vkCmdCopyBuffer) X(vkCmdPushConstants)         \
    X(vkCmdFillBuffer) X(vkCmdBeginQuery) X(vkCmdEndQuery) X(vkCmdCopyBufferToImage)                \
    X(vkCreateSampler) X(vkDestroySampler) X(vkCmdBindVertexBuffers) X(vkCmdBindVertexBuffers2)   \
@@ -1060,17 +1063,20 @@ struct graphics {
 /* A graphics pipeline for dynamic rendering into one color attachment, with dynamic viewport and
  * scissor, optional tessellation shaders (patches of 3 control points), an optional geometry
  * shader, optional alpha blending and an optional vertex-stage push-constant block. */
-static struct graphics make_graphics_tess(const uint32_t *vs_code, size_t vs_size,
+static struct graphics make_graphics_tess_layout(const uint32_t *vs_code, size_t vs_size,
                                           const uint32_t *tcs_code, size_t tcs_size,
                                           const uint32_t *tes_code, size_t tes_size,
                                           const uint32_t *gs_code, size_t gs_size,
-                                          const uint32_t *fs_code, size_t fs_size, VkFormat format,
+                                          const uint32_t *fs_code, size_t fs_size,
+                                          VkDescriptorSetLayout set_layout, VkFormat format,
                                           bool blend, uint32_t push_size, double *ms)
 {
    struct graphics g = {0};
    VkPushConstantRange push = {VK_SHADER_STAGE_VERTEX_BIT, 0, push_size};
    VkPipelineLayoutCreateInfo plci = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+      .setLayoutCount = set_layout ? 1 : 0,
+      .pSetLayouts = set_layout ? &set_layout : NULL,
       .pushConstantRangeCount = push_size ? 1 : 0,
       .pPushConstantRanges = &push,
    };
@@ -1193,6 +1199,18 @@ static struct graphics make_graphics_tess(const uint32_t *vs_code, size_t vs_siz
    return g;
 }
 
+static struct graphics make_graphics_tess(const uint32_t *vs_code, size_t vs_size,
+                                          const uint32_t *tcs_code, size_t tcs_size,
+                                          const uint32_t *tes_code, size_t tes_size,
+                                          const uint32_t *gs_code, size_t gs_size,
+                                          const uint32_t *fs_code, size_t fs_size, VkFormat format,
+                                          bool blend, uint32_t push_size, double *ms)
+{
+   return make_graphics_tess_layout(vs_code, vs_size, tcs_code, tcs_size, tes_code, tes_size,
+                                    gs_code, gs_size, fs_code, fs_size, VK_NULL_HANDLE, format,
+                                    blend, push_size, ms);
+}
+
 static struct graphics make_graphics_gs(const uint32_t *vs_code, size_t vs_size,
                                         const uint32_t *gs_code, size_t gs_size,
                                         const uint32_t *fs_code, size_t fs_size, VkFormat format,
@@ -1208,6 +1226,15 @@ static struct graphics make_graphics(const uint32_t *vs_code, size_t vs_size,
 {
    return make_graphics_gs(vs_code, vs_size, NULL, 0, fs_code, fs_size, format, blend, push_size,
                            ms);
+}
+
+static struct graphics make_graphics_with_set(const uint32_t *vs_code, size_t vs_size,
+                                              const uint32_t *fs_code, size_t fs_size,
+                                              VkDescriptorSetLayout set_layout, VkFormat format,
+                                              bool blend, double *ms)
+{
+   return make_graphics_tess_layout(vs_code, vs_size, NULL, 0, NULL, 0, NULL, 0, fs_code, fs_size,
+                                    set_layout, format, blend, 0, ms);
 }
 
 static void free_graphics(struct graphics *g)
@@ -5224,6 +5251,85 @@ static void record_draws(VkCommandBuffer cb, void *arg)
    vkCmdEndRendering(cb);
 }
 
+enum isolated_draw_mode {
+   ISOLATED_PACKET,
+   ISOLATED_PUSH,
+   ISOLATED_DESCRIPTOR_ONCE,
+   ISOLATED_DESCRIPTOR_EACH,
+   ISOLATED_INDIRECT,
+};
+
+struct isolated_draw_args {
+   struct graphics *g;
+   struct target *t;
+   VkDescriptorSet sets[2];
+   VkBuffer indirect;
+   uint32_t count;
+   enum isolated_draw_mode mode;
+   double record_ms;
+};
+
+static void record_isolated_draws(VkCommandBuffer cb, void *arg)
+{
+   struct isolated_draw_args *a = arg;
+   const float clear[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+   begin_target(cb, a->t, clear);
+   double t = now_ms();
+   vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, a->g->pipeline);
+
+   switch (a->mode) {
+   case ISOLATED_PACKET:
+      for (uint32_t i = 0; i < a->count; i++)
+         vkCmdDraw(cb, 3, 1, 0, 0);
+      break;
+   case ISOLATED_PUSH:
+      for (uint32_t i = 0; i < a->count; i++) {
+         float push[4] = {(float)((i * 37) % 190) / 100.0f - 0.95f,
+                          (float)((i * 91) % 190) / 100.0f - 0.95f,
+                          (float)(i & 255) / 255.0f, 0.5f};
+         vkCmdPushConstants(cb, a->g->layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(push), push);
+         vkCmdDraw(cb, 3, 1, 0, 0);
+      }
+      break;
+   case ISOLATED_DESCRIPTOR_ONCE:
+      vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, a->g->layout, 0, 1, &a->sets[0],
+                              0, NULL);
+      for (uint32_t i = 0; i < a->count; i++)
+         vkCmdDraw(cb, 3, 1, 0, 0);
+      break;
+   case ISOLATED_DESCRIPTOR_EACH:
+      for (uint32_t i = 0; i < a->count; i++) {
+         VkDescriptorSet set = a->sets[i & 1];
+         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, a->g->layout, 0, 1, &set, 0,
+                                 NULL);
+         vkCmdDraw(cb, 3, 1, 0, 0);
+      }
+      break;
+   case ISOLATED_INDIRECT:
+      vkCmdDrawIndirect(cb, a->indirect, 0, a->count, sizeof(VkDrawIndirectCommand));
+      break;
+   }
+
+   a->record_ms = now_ms() - t;
+   vkCmdEndRendering(cb);
+}
+
+static void measure_isolated_draw(const char *name, const char *key, struct isolated_draw_args *a)
+{
+   double gpu[RUNS], cpu[RUNS];
+   warm_up(record_isolated_draws, a, name);
+   for (int i = 0; i < RUNS; i++) {
+      gpu[i] = gpu_time(record_isolated_draws, a, name);
+      cpu[i] = a->record_ms;
+   }
+
+   char cpu_key[64], gpu_key[64];
+   snprintf(cpu_key, sizeof cpu_key, "us_record_isolated_%s", key);
+   snprintf(gpu_key, sizeof gpu_key, "us_gpu_isolated_%s", key);
+   jnum(cpu_key, median(cpu, RUNS) * 1e3 / a->count);
+   jnum(gpu_key, median(gpu, RUNS) * 1e3 / a->count);
+}
+
 static void run_draws(void)
 {
    struct target t = make_target(512, 512);
@@ -5248,9 +5354,119 @@ static void run_draws(void)
       jnum(k_cpu, median(cpu, RUNS) * 1e3 / a.count);
       jnum(k_gpu, median(gpu, RUNS) * 1e3 / a.count);
    }
+
+   /*
+    * Keep the old benchmark above for continuity, then remove one source of per-draw work at a
+    * time. The direct baseline has no push constants or descriptors. The indirect case puts the
+    * same number of draws behind one draw-indirect packet, which isolates the command packet/API
+    * overhead from the repeated radv_CmdDraw path.
+    */
+   struct graphics plain = make_graphics(tiny_plain_vert, sizeof(tiny_plain_vert), flat_frag,
+                                         sizeof(flat_frag), VK_FORMAT_R8G8B8A8_UNORM, false, 0, &ms);
+   struct graphics push = make_graphics(tiny_vert, sizeof(tiny_vert), flat_frag, sizeof(flat_frag),
+                                        VK_FORMAT_R8G8B8A8_UNORM, false, 16, &ms);
+
+   const VkDescriptorSetLayoutBinding draw_binding = {
+      .binding = 0,
+      .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+      .descriptorCount = 1,
+      .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
+   };
+   const VkDescriptorSetLayoutCreateInfo draw_dslci = {
+      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+      .bindingCount = 1,
+      .pBindings = &draw_binding,
+   };
+   VkDescriptorSetLayout draw_dsl;
+   VKCHECK("vkCreateDescriptorSetLayout", vkCreateDescriptorSetLayout(dev, &draw_dslci, NULL, &draw_dsl));
+   struct graphics descriptor = make_graphics_with_set(
+      tiny_desc_vert, sizeof(tiny_desc_vert), flat_frag, sizeof(flat_frag), draw_dsl,
+      VK_FORMAT_R8G8B8A8_UNORM, false, &ms);
+
+   struct buffer descriptor_data[2];
+   for (unsigned i = 0; i < 2; i++) {
+      descriptor_data[i] = make_buffer(sizeof(float[4]), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true);
+      float *value = descriptor_data[i].map;
+      value[0] = 0.0f;
+      value[1] = 0.0f;
+      value[2] = i ? 0.25f : 0.0f;
+      value[3] = 0.5f;
+   }
+   VkDescriptorPoolSize draw_pool_size = {
+      .type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+      .descriptorCount = 2,
+   };
+   VkDescriptorPoolCreateInfo draw_dpci = {
+      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+      .maxSets = 2,
+      .poolSizeCount = 1,
+      .pPoolSizes = &draw_pool_size,
+   };
+   VkDescriptorPool draw_pool;
+   VKCHECK("vkCreateDescriptorPool", vkCreateDescriptorPool(dev, &draw_dpci, NULL, &draw_pool));
+   VkDescriptorSetLayout draw_layouts[2] = {draw_dsl, draw_dsl};
+   VkDescriptorSetAllocateInfo draw_dsai = {
+      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+      .descriptorPool = draw_pool,
+      .descriptorSetCount = 2,
+      .pSetLayouts = draw_layouts,
+   };
+   VkDescriptorSet draw_sets[2];
+   VKCHECK("vkAllocateDescriptorSets", vkAllocateDescriptorSets(dev, &draw_dsai, draw_sets));
+   VkDescriptorBufferInfo draw_infos[2];
+   VkWriteDescriptorSet draw_writes[2];
+   for (unsigned i = 0; i < 2; i++) {
+      draw_infos[i] = (VkDescriptorBufferInfo){descriptor_data[i].buf, 0, VK_WHOLE_SIZE};
+      draw_writes[i] = (VkWriteDescriptorSet){
+         .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+         .dstSet = draw_sets[i],
+         .dstBinding = 0,
+         .descriptorCount = 1,
+         .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+         .pBufferInfo = &draw_infos[i],
+      };
+   }
+   vkUpdateDescriptorSets(dev, 2, draw_writes, 0, NULL);
+
+   struct buffer indirect = make_buffer((VkDeviceSize)a.count * sizeof(VkDrawIndirectCommand),
+                                        VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, true);
+   VkDrawIndirectCommand *commands = indirect.map;
+   for (uint32_t i = 0; i < a.count; i++)
+      commands[i] = (VkDrawIndirectCommand){3, 1, 0, 0};
+
+   struct isolated_draw_args isolated = {
+      .t = &t,
+      .count = a.count,
+   };
+   isolated.g = &plain;
+   isolated.mode = ISOLATED_PACKET;
+   measure_isolated_draw("isolated direct draws", "packet", &isolated);
+   isolated.g = &push;
+   isolated.mode = ISOLATED_PUSH;
+   measure_isolated_draw("isolated push-constant draws", "push", &isolated);
+   isolated.g = &descriptor;
+   isolated.sets[0] = draw_sets[0];
+   isolated.sets[1] = draw_sets[1];
+   isolated.mode = ISOLATED_DESCRIPTOR_ONCE;
+   measure_isolated_draw("isolated descriptor-once draws", "descriptor_once", &isolated);
+   isolated.mode = ISOLATED_DESCRIPTOR_EACH;
+   measure_isolated_draw("isolated descriptor-per-draw draws", "descriptor_each", &isolated);
+   isolated.g = &plain;
+   isolated.indirect = indirect.buf;
+   isolated.mode = ISOLATED_INDIRECT;
+   measure_isolated_draw("isolated indirect draw packet", "indirect", &isolated);
+
    jint("draws_per_run", a.count);
    record_gpu_clock();
 
+   free_graphics(&descriptor);
+   free_graphics(&push);
+   free_graphics(&plain);
+   vkDestroyDescriptorPool(dev, draw_pool, NULL);
+   vkDestroyDescriptorSetLayout(dev, draw_dsl, NULL);
+   free_buffer(&indirect);
+   for (unsigned i = 0; i < 2; i++)
+      free_buffer(&descriptor_data[i]);
    free_graphics(&opaque);
    free_graphics(&blended);
    free_target(&t);

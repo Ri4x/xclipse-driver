@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "started": "2026-12-04T09:22:33",
+    "driver": {
+      "commit": "4f88558",
+      "so_sha256": "7d9537e8f875cbd1aa82d701a4cc1cfd4a0bc0e2fa0987ad73c4933dba45ee76"
+    },
+    "phone": {
+      "model": "SM-S721B",
+      "build": "S721BXXSFEZJ1",
+      "android": "17",
+      "gpu_temp_c": "35.0",
+      "gpu_clock_khz": "0",
+      "gpu_max_clock_khz": "800000",
+      "battery": "level: 37 temperature: 328"
+    },
+    "tests": [
+      "draws"
+    ],
+    "drivers": [
+      "stock",
+      "radv"
+    ],
+    "env": [],
+    "phone_after": {
+      "model": "SM-S721B",
+      "build": "S721BXXSFEZJ1",
+      "android": "17",
+      "gpu_temp_c": "35.0",
+      "gpu_clock_khz": "0",
+      "gpu_max_clock_khz": "800000",
+      "battery": "level: 37 temperature: 328"
+    }
+  },
+  "results": [
+    {
+      "test": "draws",
+      "driver": "stock",
+      "gpu_temp_c_before": "35.0",
+      "ms_load": 21.038,
+      "ms_instance": 182.196,
+      "device_name": "Samsung Xclipse 940",
+      "api_version": "1.3.304",
+      "driver_version": "0x6403003",
+      "vendor_id": "0x144d",
+      "device_id": "0x2600200",
+      "driver_id": 21,
+      "driver_name": "Samsung Proprietary driver",
+      "driver_info": "SPAL Driver version: 25.3.3, git hash: 9d9e5e5dc2 ",
+      "subgroup_size": 64,
+      "ms_device": 3.866,
+      "us_record_per_draw": 0.215,
+      "us_gpu_per_draw": 0.144,
+      "us_record_per_draw_switching": 0.502,
+      "us_gpu_per_draw_switching": 0.357,
+      "us_record_isolated_packet": 0.086,
+      "us_gpu_isolated_packet": 0.023,
+      "us_record_isolated_push": 0.216,
+      "us_gpu_isolated_push": 0.144,
+      "us_record_isolated_descriptor_once": 0.111,
+      "us_gpu_isolated_descriptor_once": 0.029,
+      "us_record_isolated_descriptor_each": 0.217,
+      "us_gpu_isolated_descriptor_each": 0.132,
+      "us_record_isolated_indirect": 0.001,
+      "us_gpu_isolated_indirect": 0.098,
+      "draws_per_run": 50000,
+      "gpu_clock_khz_after": 315000,
+      "status": "pass",
+      "progress": [
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] tearing down"
+      ]
+    },
+    {
+      "test": "draws",
+      "driver": "radv",
+      "gpu_temp_c_before": "35.0",
+      "ms_load": 19.081,
+      "ms_instance": 2.93,
+      "device_name": "AMD Radeon Graphics (RADV TITAN)",
+      "api_version": "1.4.358",
+      "driver_version": "0x6802063",
+      "vendor_id": "0x144d",
+      "device_id": "0x73a0",
+      "driver_id": 3,
+      "driver_name": "radv",
+      "driver_info": "Mesa 26.3.0-devel",
+      "subgroup_size": 64,
+      "ms_device": 1.868,
+      "us_record_per_draw": 0.234,
+      "us_gpu_per_draw": 0.191,
+      "us_record_per_draw_switching": 0.593,
+      "us_gpu_per_draw_switching": 0.406,
+      "us_record_isolated_packet": 0.197,
+      "us_gpu_isolated_packet": 0.144,
+      "us_record_isolated_push": 0.291,
+      "us_gpu_isolated_push": 0.191,
+      "us_record_isolated_descriptor_once": 0.227,
+      "us_gpu_isolated_descriptor_once": 0.144,
+      "us_record_isolated_descriptor_each": 0.292,
+      "us_gpu_isolated_descriptor_each": 0.179,
+      "us_record_isolated_indirect": 0.002,
+      "us_gpu_isolated_indirect": 0.095,
+      "draws_per_run": 50000,
+      "gpu_clock_khz_after": 350000,
+      "status": "pass",
+      "progress": [
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] isolated indirect draw packet",
+        "[xdtest] tearing down"
+      ]
+    }
+  ]
+}

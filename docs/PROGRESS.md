@@ -1769,3 +1769,29 @@ Las 25 pruebas finales pasan (`results/2026-12-04_091116/`), sin page faults,
 resets, timeouts ni hangs. El siguiente paso es ampliar `xdtest draws` para
 separar el coste de push constants, emisión de descriptores y paquete de draw
 antes de tocar otra vez `radv_CmdDraw`.
+
+### 2026-12-04: `xdtest draws` separa estado por draw y paquetes
+
+`xdtest draws` conserva las cuatro métricas anteriores y añade cinco variantes
+aisladas, cada una con 50.000 draws y siete muestras tras calentamiento:
+
+- baseline directo sin push constants ni descriptors;
+- push constant actualizado en cada draw;
+- descriptor enlazado una vez;
+- descriptor alternado en cada draw;
+- todos los draws detrás de un único `vkCmdDrawIndirect`.
+
+La implementación añade `tiny_plain.vert` y `tiny_desc.vert`, pero no modifica
+`driver/`. El A/B `results/2026-12-04_092233/` pasó en Samsung y RADV sin
+page faults, resets, timeouts ni hangs. En RADV, el baseline fue
+`0.197 µs` CPU y `0.144 µs` GPU por draw; push constants fue `0.291 / 0.191`;
+descriptor alternado `0.292 / 0.179`; y el paquete indirecto `0.002 / 0.095`.
+El descriptor enlazado una vez quedó en `0.227 / 0.144`. La medición separa
+un coste base grande de la ruta repetida de draw, con incrementos medibles de
+push constants y descriptors, por lo que todavía no se cambia `radv_CmdDraw`.
+La repetición con orden RADV→Samsung (`results/2026-12-04_092356/`) también
+pasó sin eventos, pero mostró variación de reloj: RADV dio `0.178 / 0.144`
+en el baseline, `0.166 / 0.121` con push constants y `0.206 / 0.113` con
+descriptor alternado (CPU/GPU). Por tanto, estas cifras son un mapa de coste,
+no todavía una decisión de optimización; las comparaciones del driver deberán
+alternar orden y controlar clocks/temperatura.
