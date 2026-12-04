@@ -1703,3 +1703,16 @@ placed mapping/map_memory2. No hubo page faults, resets, timeouts ni GPU hangs.
 La temperatura GPU fue 42 °C al inicio y 48 °C al final. RADV reportó Vulkan
 1.4.358/224 extensiones; Samsung, Vulkan 1.3.304/165. Este resultado establece
 la referencia funcional actual, pero no es todavía una medición de rendimiento.
+
+### 2026-12-04: línea base de rendimiento nativo
+
+`results/2026-12-04_083018/` ejecutó `alu`, `bandwidth`, `fill`, `draws` y
+`compile` en ambos drivers, con siete muestras y calentamiento. Todas pasaron.
+La GPU comenzó a 45 °C y las lecturas previas a cada prueba variaron entre
+44–53 °C.
+
+Samsung/RADV: FP32 2,420/2,420 GFLOPS; shader copy 34.6/34.6 GB/s;
+`vkCmdCopyBuffer` 36.0/34.6 GB/s; fill opaco 25.5/25.3 Gpixel/s; CPU por draw
+0.199/0.209 µs; GPU por draw 0.144/0.191 µs; compilación mediana 12.5/4.31 ms;
+primera compilación 17.1/5.18 ms. RADV conserva la ventaja de compilación
+(2.90x mediana, 3.31x primera) y el coste abierto de draws pequeños.

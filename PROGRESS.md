@@ -79,3 +79,24 @@ contra Samsung y RADV usando el build reproducido localmente:
 
 Esta es la referencia funcional actual. Todavía no es una comparación de FPS ni
 justifica una optimización nueva.
+
+## Línea base de rendimiento nativo — 2026-12-04
+
+`results/2026-12-04_083018/` repitió las pruebas de rendimiento en ambos drivers
+con siete muestras después del calentamiento. El teléfono estaba a 45 °C GPU al
+inicio y varió entre 44–53 °C durante la batería de pruebas.
+
+| Métrica | Samsung | RADV | Lectura |
+|---|---:|---:|---|
+| FP32 | 2,420 GFLOPS | 2,420 GFLOPS | equivalente |
+| Copia por shader | 34.6 GB/s | 34.6 GB/s | equivalente |
+| `vkCmdCopyBuffer` | 36.0 GB/s | 34.6 GB/s | RADV -4% |
+| Fill opaco | 25.5 Gpixel/s | 25.3 Gpixel/s | equivalente |
+| CPU por draw | 0.199 µs | 0.209 µs | RADV +5% de coste |
+| GPU por draw | 0.144 µs | 0.191 µs | RADV +33% de coste |
+| Compilación mediana | 12.5 ms | 4.31 ms | RADV 2.90x mejor |
+| Primera compilación | 17.1 ms | 5.18 ms | RADV 3.31x mejor |
+
+La referencia confirma que el cuello de draws pequeños sigue abierto, mientras
+la compilación de shaders es una ventaja reproducible de RADV. No se cambió
+ningún default.

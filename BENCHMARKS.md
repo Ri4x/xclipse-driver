@@ -25,6 +25,25 @@ Android 17, build `S721BXXSFEZJ1`:
 No hubo page faults, resets, timeouts ni cuelgues. Esta prueba valida la base
 funcional del build; no mide rendimiento de juegos.
 
+## Rendimiento nativo actual
+
+`results/2026-12-04_083018/` ejecutó siete muestras por métrica después de
+calentamiento, con orden alternado:
+
+| Métrica | Samsung | RADV | Comparación |
+|---|---:|---:|---|
+| FP32 | 2,420 GFLOPS | 2,420 GFLOPS | igual |
+| Shader copy | 34.6 GB/s | 34.6 GB/s | igual |
+| `vkCmdCopyBuffer` | 36.0 GB/s | 34.6 GB/s | RADV -4% |
+| Fill opaco | 25.5 Gpixel/s | 25.3 Gpixel/s | igual |
+| CPU por draw | 0.199 µs | 0.209 µs | RADV +5% coste |
+| GPU por draw | 0.144 µs | 0.191 µs | RADV +33% coste |
+| Compile mediana | 12.5 ms | 4.31 ms | RADV 2.90x mejor |
+| Primera compilación | 17.1 ms | 5.18 ms | RADV 3.31x mejor |
+
+La ejecución pasó todas las pruebas. Los resultados no habilitan una
+optimización por sí solos; sirven como línea base para el siguiente cambio.
+
 ## Comparación de bajo nivel
 
 | Métrica | Samsung | RADV Xclipse | Lectura |
