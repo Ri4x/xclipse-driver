@@ -55,6 +55,12 @@ Every number below was measured on a real Galaxy S24 FE (Exynos 2400e), with pai
 clock and skin-temperature control, and screenshot review. A run that renders wrongly doesn't
 count.
 
+This repository is an independent continuation of the Xclipse RADV work, with explicit
+credit to [JimVulkan's `radv-xclipse`](https://github.com/JimVulkan/radv-xclipse),
+[yoro1836's Xclipse 940 bring-up](https://github.com/yoro1836/radv-xclipse/tree/xclipse940),
+Mesa/RADV/ACO and the other projects listed in [`CREDITS.md`](CREDITS.md). It does not
+claim ownership of upstream code or hardware discoveries.
+
 ## What it does today
 
 <table>

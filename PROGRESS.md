@@ -1,0 +1,81 @@
+# PROGRESS — resumen de trabajo
+
+Última auditoría: 2026-12-04. No se ejecutó una prueba física nueva durante esta
+auditoría; los resultados medidos se conservan en `docs/PROGRESS.md`.
+
+## Fase 1 completada con evidencia previa
+
+- Se leyó y respetó `AGENTS.md`, `docs/HANDOFF.md`, `docs/PROGRESS.md`,
+  `docs/findings.md`, `docs/research.md` y `docs/game-setup.md`.
+- La arquitectura, las referencias externas y las licencias están catalogadas en
+  `third_party/MANIFEST.md`.
+- Existe un harness ADB automatizado (`pipeline/run.py`) con comparación stock/RADV,
+  detección de page faults/hangs, telemetría térmica y de memoria.
+- Existen runners de juegos (`game.py`, `game_compare.py`, `play_bench.py`) con
+  cooldown, ventanas de medición, capturas y exclusión de resultados inválidos.
+- Las pruebas históricas verificaron corrección nativa, rendimiento de shaders,
+  memoria, BCn, transform feedback, consultas, scratch y presentación indirecta.
+- GTA V ya tiene una comparación reproducible documentada en `BENCHMARKS.md`.
+
+## Verificado
+
+- El driver se basa en Mesa RADV/ACO y usa el backend DRM compatible con `sgpu`.
+- La 940 necesita adaptaciones de registro y semántica de caché; no debe tratarse
+  como una RDNA 3 de escritorio genérica.
+- VOPD no es ejecutable en este núcleo y wave32 es una pérdida en ALU.
+- `gpuswap` de aplicación no funciona con el SELinux del firmware actual.
+- La referencia debe medir memoria, frame-time y defectos, no solo FPS.
+
+## Verificación realizada en esta copia
+
+- La toolchain portable se instaló con los hashes esperados: NDK r29, Python 3.13.16,
+  Meson/Ninja, Mako, Packaging, PyYAML y glslang 16.6.0.
+- Build Android limpio/incremental completado el 2026-12-04 con `call tools\env.cmd
+  && driver\build.cmd`.
+- ZIP: `driver/dist/radv-xclipse-26.3.0-devel.zip`, 4,409,651 bytes,
+  SHA-256 `1E653D07B117374AA813077B8751A47D39963655F02378D98815DE99EC45194A`.
+- ELF sin strip del paquete: `driver/build-android/vulkan.radeon.so`, 18,965,888 bytes,
+  SHA-256 `7D9537E8F875CBD1AA82D701A4CC1CFD4A0BC0E2FA0987AD73C4933DBA45EE76`.
+- Harness nativo compilado: `tests/build/xdtest`, 251,808 bytes,
+  SHA-256 `8FA0EB6BDB258BE667C285204A33E16FA6886A2CBB1B026F20B2E3EBE3CC062E`.
+- El paquete contiene `meta.json`, `vulkan.radeon.so` y `NOTICE.txt`; declara Vulkan 1.4.358
+  y API mínima 34.
+- `tools/python/python.exe -m compileall -q pipeline`: PASS.
+- `python -m unittest discover -s pipeline -p 'test_*.py'`: 21 tests PASS.
+- `pipeline/run.py --help` y `pipeline/game.py --help`: PASS.
+
+## Pendiente de verificar en esta copia
+
+- La ejecución ADB actual contra `RZCY90ZYQXZ`: `adb devices` no mostró ningún dispositivo.
+  `pipeline/run.py --drivers radv --tests info` compiló `xdtest` y se detuvo antes
+  del despliegue con `phone not ready on adb`.
+- La rama Git de referencia y el push remoto: falta `.git` en la entrega actual.
+  Los directorios de `third_party/` contienen fuentes, pero sin metadata Git no se
+  puede verificar localmente que cada pin coincide con `MANIFEST.md`.
+
+## Próximo paso
+
+Restaurar/clonar el repositorio Git sin sobrescribir archivos de trabajo, ejecutar
+la toolchain portable, compilar el driver sin modificaciones de optimización,
+guardar el hash del ZIP/ELF y correr primero `xdtest` de corrección. Solo después
+se debe iniciar un experimento A/B de una optimización concreta.
+
+El cuaderno histórico detallado continúa en `docs/PROGRESS.md`; no se reemplaza
+con este resumen.
+
+## Validación A/B en el teléfono — 2026-12-04
+
+El S24 FE conectado como `R5CY34DN31A` confirmó `SM-S721B`, Android 17,
+build `S721BXXSFEZJ1`. Se ejecutaron las 25 pruebas de corrección disponibles
+contra Samsung y RADV usando el build reproducido localmente:
+`results/2026-12-04_082351/`.
+
+- RADV: 25/25 PASS.
+- Samsung: 24 PASS y `placed` SKIP porque no expone placed mapping/map_memory2.
+- Sin page faults, resets, timeouts ni hangs; `gpu_info` quedó con todos los
+  contadores en cero.
+- RADV expuso Vulkan 1.4.358 y 224 extensiones; Samsung 1.3.304 y 165.
+- La temperatura GPU fue 42 °C al inicio y 48 °C al final.
+
+Esta es la referencia funcional actual. Todavía no es una comparación de FPS ni
+justifica una optimización nueva.

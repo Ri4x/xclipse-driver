@@ -1657,4 +1657,49 @@ the phone: add `WINEDLLOVERRIDES=version=n,b` to the GTAV container's environmen
   `steamType` headless, `Container.isLaunchHeadlessSteam`) or Bionic Steam; its settings text
   recommends headless for Rockstar. The bundle config now sets `launchRealSteam=true`,
   `steamType=headless`, `launchBionicSteam=false`, and the READMEs and release notes say Epic copies
-  aren't supported. Asset re-uploaded (sha256 758c788b…). Still unverified on a Steam copy.
+   aren't supported. Asset re-uploaded (sha256 758c788b…). Still unverified on a Steam copy.
+
+## 2026-12-04: auditoría inicial en Windows y build de referencia
+
+Se revisaron `AGENTS.md`, `docs/HANDOFF.md`, este cuaderno, `docs/findings.md`,
+`docs/research.md`, `docs/game-setup.md`, `README.md` y
+`third_party/MANIFEST.md`. La entrega actual no contiene `.git`, por lo que no fue
+posible verificar una rama de referencia, el estado Git ni realizar commit/push.
+No se sobrescribieron fuentes del driver ni se aplicaron optimizaciones nuevas.
+
+La toolchain portable se instaló correctamente con sus hashes fijados: Android NDK
+r29, Python 3.13.16, Meson/Ninja, Mako, Packaging, PyYAML y glslang 16.6.0.
+El build original terminó correctamente con:
+
+```text
+cmd /d /c "call tools\env.cmd && driver\build.cmd"
+```
+
+Artefactos:
+
+- `driver/dist/radv-xclipse-26.3.0-devel.zip`, 4,409,651 bytes,
+  SHA-256 `1E653D07B117374AA813077B8751A47D39963655F02378D98815DE99EC45194A`.
+- `driver/build-android/vulkan.radeon.so`, 18,965,888 bytes,
+  SHA-256 `7D9537E8F875CBD1AA82D701A4CC1CFD4A0BC0E2FA0987AD73C4933DBA45EE76`.
+
+El paquete contiene `meta.json`, `vulkan.radeon.so` y `NOTICE.txt`, y declara
+Vulkan 1.4.358 con API mínima 34. `compileall` del pipeline pasó y las 21 pruebas
+unitarias offline pasaron. El harness `tests/build/xdtest` también compiló
+(251,808 bytes, SHA-256
+`8FA0EB6BDB258BE667C285204A33E16FA6886A2CBB1B026F20B2E3EBE3CC062E`).
+`pipeline/run.py --drivers radv --tests info` se detuvo antes del despliegue porque
+`adb devices` no mostró el S24 FE; no se ejecutó ningún test GPU nuevo ni se modificó
+el teléfono.
+
+### 2026-12-04: smoke test funcional después de reconectar el S24 FE
+
+El dispositivo apareció como `R5CY34DN31A` y confirmó `SM-S721B`, Android 17,
+build `S721BXXSFEZJ1`. Se ejecutaron las 25 pruebas de corrección de
+`pipeline/run.py` contra Samsung y RADV con el build local:
+`results/2026-12-04_082351/`.
+
+RADV pasó 25/25 pruebas. Samsung pasó 24 y omitió `placed` porque no expone
+placed mapping/map_memory2. No hubo page faults, resets, timeouts ni GPU hangs.
+La temperatura GPU fue 42 °C al inicio y 48 °C al final. RADV reportó Vulkan
+1.4.358/224 extensiones; Samsung, Vulkan 1.3.304/165. Este resultado establece
+la referencia funcional actual, pero no es todavía una medición de rendimiento.
