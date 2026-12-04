@@ -1,0 +1,68 @@
+{
+  "meta": {
+    "started": "2026-12-04T09:08:50",
+    "driver": {
+      "commit": "4f88558+changes",
+      "so_sha256": "21549b5c538d29a4ad3ca0df980dca01878bff088ddab2b0d35bd0d0862c6308"
+    },
+    "phone": {
+      "model": "SM-S721B",
+      "build": "S721BXXSFEZJ1",
+      "android": "17",
+      "gpu_temp_c": "37.0",
+      "gpu_clock_khz": "0",
+      "gpu_max_clock_khz": "800000",
+      "battery": "level: 37 temperature: 338"
+    },
+    "tests": [
+      "draws"
+    ],
+    "drivers": [
+      "radv"
+    ],
+    "env": [],
+    "phone_after": {
+      "model": "SM-S721B",
+      "build": "S721BXXSFEZJ1",
+      "android": "17",
+      "gpu_temp_c": "37.0",
+      "gpu_clock_khz": "0",
+      "gpu_max_clock_khz": "800000",
+      "battery": "level: 37 temperature: 338"
+    }
+  },
+  "results": [
+    {
+      "test": "draws",
+      "driver": "radv",
+      "gpu_temp_c_before": "38.0",
+      "ms_load": 20.376,
+      "ms_instance": 3.838,
+      "device_name": "AMD Radeon Graphics (RADV TITAN)",
+      "api_version": "1.4.358",
+      "driver_version": "0x6802063",
+      "vendor_id": "0x144d",
+      "device_id": "0x73a0",
+      "driver_id": 3,
+      "driver_name": "radv",
+      "driver_info": "Mesa 26.3.0-devel",
+      "subgroup_size": 64,
+      "ms_device": 1.851,
+      "us_record_per_draw": 0.215,
+      "us_gpu_per_draw": 0.191,
+      "us_record_per_draw_switching": 0.587,
+      "us_gpu_per_draw_switching": 0.407,
+      "draws_per_run": 50000,
+      "gpu_clock_khz_after": 500000,
+      "status": "pass",
+      "progress": [
+        "[xdtest] draws with pipeline switches",
+        "[xdtest] draws with pipeline switches",
+        "[xdtest] draws with pipeline switches",
+        "[xdtest] draws with pipeline switches",
+        "[xdtest] draws with pipeline switches",
+        "[xdtest] tearing down"
+      ]
+    }
+  ]
+}

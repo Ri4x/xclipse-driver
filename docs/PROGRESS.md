@@ -1726,3 +1726,46 @@ las licencias y los créditos. Git quedó configurado con `origin` apuntando al 
 y `upstream` al proyecto original. La rama `xclipse940-optimized` contiene y
 publica los avances de esta sesión (`d88828a`); no se modificó upstream ni se
 abrió Pull Request.
+
+### 2026-12-04: revisión de upstream y auditoría del draw pequeño
+
+Se actualizó la referencia remota de `JimVulkan/radv-xclipse` hasta `cc87fdf`
+(11 de noviembre). La revisión de los cambios compatibles con Xclipse 940 dio
+este resultado:
+
+- `a541db3` (aliasado BC5 por defecto) ya está cubierto por el estado local.
+- `cd63891` contiene correcciones de tessellation, transform feedback y BC para
+  el 940, pero sus partes funcionales ya están incorporadas y verificadas en
+  esta rama (`tess`, `xfb`, `xfbmany`, `xfbmanygs`, `bcn`, `memreq`).
+- `0340c63` y los cambios posteriores migran la base a Mesa 27.0.0-devel y
+  mezclan soporte de Xclipse 950/960; no se integraron en la base Mesa
+  26.3.0 Android del paquete. No hubo cherry-pick redundante ni integración
+  ciega.
+
+La ruta auditada es `radv_CmdDraw` → `radv_before_draw` →
+`radv_emit_all_graphics_states` → descriptors/push constants → flushes
+pendientes → paquete de draw → `radv_after_draw`. En el baseline, `VGT_FLUSH`
+solo se añade para la ruta de NGG culling, que está desactivada por defecto en
+el 940; `PS_PARTIAL_FLUSH` posterior solo se emite con los flags de depuración
+de sincronización. El coste observable restante está en el draw directo con
+actualización de push constants, no en cambios de pipeline: el caso con cambio
+de pipeline ya es mejor en GPU que Samsung.
+
+Se probaron dos micro-optimizaciones y se rechazaron por no ser reproducibles:
+
+1. Saltar el recorrido completo de estados cuando no hay estado sucio. El build
+   pasó las 25 pruebas (`results/2026-12-04_090428/`), pero las repeticiones
+   dieron GPU por draw `0.121`, `0.191` y `0.191` µs; el caso con cambio de
+   pipeline no mejoró.
+2. Evitar las llamadas de prefetch por draw cuando `cp_dma_prefetch` está
+   desactivado en el 940. Las 25 pruebas pasaron
+   (`results/2026-12-04_090817/`), pero el rendimiento quedó en
+   `0.215/0.191` µs CPU/GPU por draw (`090850`), sin mejora frente al baseline.
+
+Se retiraron ambos cambios. El build final vuelve a coincidir byte a byte con
+el ELF de referencia (`driver/build-android/vulkan.radeon.so`,
+SHA-256 `7D9537E8F875CBD1AA82D701A4CC1CFD4A0BC0E2FA0987AD73C4933DBA45EE76`).
+Las 25 pruebas finales pasan (`results/2026-12-04_091116/`), sin page faults,
+resets, timeouts ni hangs. El siguiente paso es ampliar `xdtest draws` para
+separar el coste de push constants, emisión de descriptores y paquete de draw
+antes de tocar otra vez `radv_CmdDraw`.
